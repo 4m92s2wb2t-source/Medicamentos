@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control de Medicamentos</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: rgba(255, 255, 255, 0.94);
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --muted: #64748b;
+      --text: #0f172a;
+      --border: #e2e8f0;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.5;
+      min-height: 100vh;
+      transition: background-color 0.3s ease;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+
+    header {
+      background: var(--card);
+      backdrop-filter: blur(8px);
+      padding: 20px 24px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .patient-banner {
+      display: none;
+      align-items: center;
+      gap: 16px;
+      background: var(--card);
+      padding: 16px 22px;
+      border-radius: var(--radius);
+      border: 2px solid rgba(15, 23, 42, 0.08);
+      margin-bottom: 18px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+    }
+    .patient-avatar {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid #fff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+      background: #e2e8f0;
+      display: none;
+    }
+    .patient-banner-info h2 { font-size: 1.5rem; margin-bottom: 2px; }
+    .patient-banner-info p { font-size: 0.85rem; color: var(--muted); }
+
+    h1 { font-size: 1.35rem; }
+    .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .bar input[type="url"], .bar select, .bar input[type="text"], .bar input[type="password"] {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      background: #fff;
+    }
+    .bar input[type="url"] { flex: 1; min-width: 220px; }
+    .bar input[type="color"] {
+      width: 40px; height: 36px; border: 1px solid var(--border);
+      border-radius: 8px; padding: 2px; cursor: pointer; background: #fff;
+    }
+
+    .theme-panel {
+      display: none;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      padding: 10px 14px;
+      border-radius: 10px;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      font-size: 0.85rem;
+    }
+
+    button {
+      cursor: pointer; border: none; border-radius: 8px; padding: 8px 14px;
+      font-size: 0.84rem; font-weight: 600; transition: 0.15s ease;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-warning { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-danger-outline { background: transparent; color: var(--danger); border: 1px solid #fecaca; padding: 6px 10px; font-size: 0.8rem; }
+
+    .status { font-size: 0.83rem; color: var(--muted); }
+
+    .med-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 18px;
+    }
+
+    .med-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+    }
+    .med-card.disabled { opacity: 0.6; background: rgba(241, 245, 249, 0.9); }
+
+    .med-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .med-title { font-size: 1.1rem; font-weight: 700; }
+    .med-sub { font-size: 0.82rem; color: var(--muted); }
+
+    .badge { font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; text-transform: uppercase; }
+    .badge-req { background: #dbeafe; color: #1e40af; }
+    .badge-opt { background: #f1f5f9; color: #475569; }
+
+    .meta {
+      display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 0.84rem;
+      background: rgba(248, 250, 252, 0.9); padding: 8px 10px; border-radius: 8px; border: 1px solid #e2e8f0;
+    }
+
+    .start-box {
+      background: #eff6ff; border: 1px dashed #93c5fd; padding: 10px;
+      border-radius: 8px; font-size: 0.84rem; display: flex; flex-direction: column; gap: 8px;
+    }
+    .start-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .start-controls input { padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.8rem; }
+
+    .doses-list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+    .dose-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 0.84rem; cursor: pointer; background: #fff;
+    }
+    .dose-item.taken { background: #f0fdf4; border-color: #bbf7d0; }
+    .dose-item.taken .dose-label { text-decoration: line-through; color: var(--muted); }
+    .dose-left { display: flex; align-items: center; gap: 8px; }
+    .dose-left input { width: 16px; height: 16px; accent-color: var(--success); }
+
+    .med-footer {
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center;
+      padding-top: 8px; border-top: 1px solid var(--border); margin-top: auto; font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Control de Toma de Medicamentos</h1>
+      <div class="bar">
+        <input type="url" id="apiUrl" placeholder="Pega aquí la URL de tu Google Apps Script (.../exec)" />
+        <input type="password" id="apiPin" placeholder="PIN" style="width: 110px;" />
+        <button class="btn-primary" id="connectBtn">Conectar</button>
+      </div>
+
+      <div class="bar" id="patientBar" style="display:none;">
+        <label for="patientSelect"><strong>Paciente:</strong></label>
+        <select id="patientSelect"></select>
+        <button class="btn-secondary" id="refreshBtn">Actualizar</button>
+        <button class="btn-secondary" id="toggleThemeBtn">🎨 Personalizar</button>
+        <input type="text" id="newPatientName" placeholder="Nombre nuevo paciente..." />
+        <button class="btn-success" id="addPatientBtn">+ Crear pestaña</button>
+      </div>
+
+      <div class="theme-panel" id="themePanel">
+        <label><strong>Color de fondo:</strong></label>
+        <input type="color" id="themeColor" value="#f4f6f9" />
+        <label><strong>URL de imagen / avatar:</strong></label>
+        <input type="url" id="themeImage" placeholder="https://.../imagen.png" style="flex:1; min-width:200px;" />
+        <button class="btn-primary" id="saveThemeBtn">Guardar estilo</button>
+      </div>
+
+      <div class="status" id="statusMsg">Conecta la URL de tu Apps Script y tu PIN para sincronizar.</div>
+    </header>
+
+    <div class="patient-banner" id="patientBanner">
+      <img id="bannerAvatar" class="patient-avatar" alt="Avatar del paciente" />
+      <div class="patient-banner-info">
+        <h2 id="bannerName">Paciente</h2>
+        <p>Verifica que este sea el paciente correcto antes de administrar el medicamento.</p>
+      </div>
+    </div>
+
+    <main class="med-grid" id="medGrid"></main>
+  </div>
+
+  <script>
+    const API_STORAGE_KEY = "meds_apps_script_url_v1";
+    const PIN_STORAGE_KEY = "meds_apps_script_pin_v1";
+
+    let apiUrl = localStorage.getItem(API_STORAGE_KEY) || "";
+    let apiPin = localStorage.getItem(PIN_STORAGE_KEY) || "";
+    let currentPatient = "";
+    let themes = {};
+    let meds = [];
+
+    const apiUrlInput = document.getElementById("apiUrl");
+    const apiPinInput = document.getElementById("apiPin");
+    const patientBar = document.getElementById("patientBar");
+    const patientSelect = document.getElementById("patientSelect");
+    const themePanel = document.getElementById("themePanel");
+    const themeColor = document.getElementById("themeColor");
+    const themeImage = document.getElementById("themeImage");
+    const patientBanner = document.getElementById("patientBanner");
+    const bannerAvatar = document.getElementById("bannerAvatar");
+    const bannerName = document.getElementById("bannerName");
+    const statusMsg = document.getElementById("statusMsg");
+    const medGrid = document.getElementById("medGrid");
+
+    if (apiUrl && apiPin) {
+      apiUrlInput.value = apiUrl;
+      apiPinInput.value = apiPin;
+      loadPatients();
+    }
+
+    document.getElementById("connectBtn").addEventListener("click", () => {
+      apiUrl = apiUrlInput.value.trim();
+      apiPin = apiPinInput.value.trim();
+      if (!apiUrl || !apiPin) {
+        statusMsg.textContent = "Por favor ingresa tanto la URL de Apps Script como tu PIN.";
+        return;
+      }
+      localStorage.setItem(API_STORAGE_KEY, apiUrl);
+      localStorage.setItem(PIN_STORAGE_KEY, apiPin);
+      loadPatients();
+    });
+
+    document.getElementById("toggleThemeBtn").addEventListener("click", () => {
+      themePanel.style.display = themePanel.style.display === "flex" ? "none" : "flex";
+    });
+
+    document.getElementById("saveThemeBtn").addEventListener("click", async () => {
+      if (!currentPatient) return;
+      const bgColor = themeColor.value;
+      const imageUrl = themeImage.value.trim();
+      themes[currentPatient] = { bgColor, imageUrl };
+      applyTheme(currentPatient);
+
+      statusMsg.textContent = `Guardando estilo de "${currentPatient}"...`;
+      try {
+        const res = await fetch(apiUrl, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "saveTheme",
+            sheet: currentPatient,
+            bgColor,
+            imageUrl,
+            pin: apiPin
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+        statusMsg.textContent = `Estilo guardado en tu Google Sheet para "${currentPatient}".`;
+      } catch (err) {
+        statusMsg.textContent = `Error al guardar estilo: ${err.message}`;
+      }
+    });
+
+    themeColor.addEventListener("input", () => {
+      document.body.style.backgroundColor = themeColor.value;
+    });
+
+    patientSelect.addEventListener("change", () => {
+      currentPatient = patientSelect.value;
+      applyTheme(currentPatient);
+      loadMeds(currentPatient);
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      if (currentPatient) loadPatients(currentPatient);
+    });
+
+    document.getElementById("addPatientBtn").addEventListener("click", async () => {
+      const nameInput = document.getElementById("newPatientName");
+      const name = nameInput.value.trim();
+      if (!name) return;
+      statusMsg.textContent = `Creando pestaña para "${name}"...`;
+      try {
+        const res = await fetch(apiUrl, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "createPatient",
+            name,
+            pin: apiPin
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+        nameInput.value = "";
+        await loadPatients(name);
+        statusMsg.textContent = `Pestaña "${name}" creada. ¡Ya puedes personalizar su color e imagen!`;
+      } catch (err) {
+        statusMsg.textContent = `Error al crear pestaña: ${err.message}`;
+      }
+    });
+
+    function applyTheme(patientName) {
+      const t = themes[patientName] || { bgColor: "#f4f6f9", imageUrl: "" };
+      document.body.style.backgroundColor = t.bgColor || "#f4f6f9";
+      themeColor.value = t.bgColor || "#f4f6f9";
+      themeImage.value = t.imageUrl || "";
+
+      patientBanner.style.display = "flex";
+      bannerName.textContent = patientName;
+
+      if (t.imageUrl) {
+        bannerAvatar.src = t.imageUrl;
+        bannerAvatar.style.display = "block";
+      } else {
+        bannerAvatar.style.display = "none";
+      }
+    }
+
+    async function loadPatients(selectName = "") {
+      statusMsg.textContent = "Cargando pacientes desde Google Sheet...";
+      try {
+        const res = await fetch(`${apiUrl}?action=list&pin=${encodeURIComponent(apiPin)}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+
+        themes = data.themes || {};
+        patientSelect.innerHTML = "";
+        data.patients.forEach(p => {
+          const opt = document.createElement("option");
+          opt.value = p;
+          opt.textContent = p;
+          patientSelect.appendChild(opt);
+        });
+
+        patientBar.style.display = "flex";
+        currentPatient = selectName && data.patients.includes(selectName) ? selectName : data.patients[0];
+        patientSelect.value = currentPatient;
+        applyTheme(currentPatient);
+        loadMeds(currentPatient);
+      } catch (err) {
+        statusMsg.textContent = `Error de conexión: ${err.message}`;
+      }
+    }
+
+    async function loadMeds(sheetName) {
+      statusMsg.textContent = `Cargando medicamentos de "${sheetName}"...`;
+      try {
+        const res = await fetch(`${apiUrl}?action=get&sheet=${encodeURIComponent(sheetName)}&pin=${encodeURIComponent(apiPin)}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+
+        meds = data.meds.map(m => {
+          let st = { taken: {}, disabled: false };
+          try { st = JSON.parse(m.estadoJSON || "{}"); } catch {}
+          if (!st.taken) st.taken = {};
+          return { ...m, state: st };
+        });
+
+        statusMsg.textContent = `Sincronizado: ${meds.length} medicamentos en "${sheetName}".`;
+        render();
+      } catch (err) {
+        statusMsg.textContent = `Error al leer medicamentos: ${err.message}`;
+      }
+    }
+
+    async function saveMedToSheet(med, newFecha, newHora) {
+      statusMsg.textContent = `Guardando cambios de ${med.medicamento}...`;
+      try {
+        const payload = {
+          action: "saveState",
+          sheet: currentPatient,
+          rowIndex: med.rowIndex,
+          estadoJSON: JSON.stringify(med.state),
+          pin: apiPin
+        };
+        if (newFecha !== undefined) payload.fechaInicio = newFecha;
+        if (newHora !== undefined) payload.horaInicio = newHora;
+
+        const res = await fetch(apiUrl, { method: "POST", body: JSON.stringify(payload) });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+        statusMsg.textContent = `Guardado en Google Sheet (${med.medicamento}).`;
+      } catch (err) {
+        statusMsg.textContent = `Error al guardar: ${err.message}`;
+      }
+    }
+
+    function parseDurationDays(str) {
+      if (!str) return null;
+      const lower = str.toLowerCase();
+      const m = lower.match(/\d+/);
+      if (!m) return null;
+      return lower.includes("semana") ? parseInt(m[0], 10) * 7 : parseInt(m[0], 10);
+    }
+
+    function parseIntervalHours(str) {
+      const m = (str || "").match(/\d+/);
+      return m ? parseInt(m[0], 10) : 8;
+    }
+
+    function parseDateTime(dateStr, timeStr) {
+      if (!dateStr || !timeStr) return null;
+      const dp = dateStr.trim().split(/[-/]/);
+      if (dp.length !== 3) return null;
+      let d, mo, y;
+      if (dp[0].length === 4) { y = +dp[0]; mo = +dp[1] - 1; d = +dp[2]; }
+      else { d = +dp[0]; mo = +dp[1] - 1; y = +dp[2]; }
+
+      const tm = timeStr.trim().toLowerCase().replace(/\s+/g, "").match(/(\d{1,2}):(\d{2})(am|pm)?/);
+      if (!tm) return null;
+      let h = +tm[1], mi = +tm[2];
+      if (tm[3] === "pm" && h < 12) h += 12;
+      if (tm[3] === "am" && h === 12) h = 0;
+
+      const obj = new Date(y, mo, d, h, mi, 0, 0);
+      return isNaN(obj.getTime()) ? null : obj;
+    }
+
+    function formatDisplay(dateObj) {
+      const days = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+      const dd = String(dateObj.getDate()).padStart(2, "0");
+      const mm = String(dateObj.getMonth() + 1).padStart(2, "0");
+      let h = dateObj.getHours();
+      const m = String(dateObj.getMinutes()).padStart(2, "0");
+      const ap = h >= 12 ? "pm" : "am";
+      h = h % 12 || 12;
+      return `${days[dateObj.getDay()]} ${dd}/${mm} · ${h}:${m}${ap}`;
+    }
+
+    function formatSheetDate(dateObj) {
+      return `${String(dateObj.getDate()).padStart(2, "0")}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${dateObj.getFullYear()}`;
+    }
+
+    function formatSheetTime(dateObj) {
+      let h = dateObj.getHours();
+      const m = String(dateObj.getMinutes()).padStart(2, "0");
+      const ap = h >= 12 ? "pm" : "am";
+      h = h % 12 || 12;
+      return `${h}:${m}${ap}`;
+    }
+
+    function toInputLocal(dateObj) {
+      return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${String(dateObj.getDate()).padStart(2, "0")}T${String(dateObj.getHours()).padStart(2, "0")}:${String(dateObj.getMinutes()).padStart(2, "0")}`;
+    }
+
+    function render() {
+      medGrid.innerHTML = "";
+      if (meds.length === 0) {
+        medGrid.innerHTML = `<p style="background:rgba(255,255,255,0.85);padding:16px;border-radius:10px;color:#475569;">Esta pestaña aún no tiene medicamentos registrados. Agrégalos en tu Google Sheet y pulsa "Actualizar".</p>`;
+        return;
+      }
+
+      meds.forEach(med => {
+        const card = document.createElement("article");
+        card.className = `med-card ${med.state.disabled ? "disabled" : ""}`;
+        const isReq = (med.obligatorio || "").toLowerCase().startsWith("s");
+
+        const startDate = parseDateTime(med.fechaInicio, med.horaInicio);
+        const intervalHrs = parseIntervalHours(med.intervalo);
+        const durationDays = parseDurationDays(med.duracion);
+        const totalDoses = durationDays ? Math.ceil((durationDays * 24) / intervalHrs) : 1;
+
+        const doseTimesISO = [];
+        let takenCount = 0;
+
+        card.innerHTML = `
+          <div class="med-header">
+            <div>
+              <div class="med-title">${med.medicamento}</div>
+              <div class="med-sub">${med.sustancia}</div>
+            </div>
+            <span class="badge ${isReq ? "badge-req" : "badge-opt"}">${isReq ? "Obligatorio" : "Opcional"}</span>
+          </div>
+          <div class="meta">
+            <span><strong>Dosis:</strong> ${med.dosis || "-"}</span>
+            <span><strong>Cada:</strong> ${med.intervalo || "-"}</span>
+            <span><strong>Duración:</strong> ${med.duracion || "Según necesidad"}</span>
+          </div>
+        `;
+
+        const startBox = document.createElement("div");
+        startBox.className = "start-box";
+        startBox.innerHTML = `
+          <div><strong>${startDate ? "Inicio:" : "Sin iniciar:"}</strong> ${startDate ? formatDisplay(startDate) : "elige fecha y hora"}</div>
+          <div class="start-controls">
+            <input type="datetime-local" value="${startDate ? toInputLocal(startDate) : toInputLocal(new Date())}" />
+            <button class="btn-primary" style="padding:5px 9px;font-size:0.78rem;">Fijar</button>
+            <button class="btn-success" style="padding:5px 9px;font-size:0.78rem;">Iniciar ahora</button>
+          </div>
+        `;
+        const dtInput = startBox.querySelector("input");
+        startBox.querySelector(".btn-primary").addEventListener("click", () => {
+          const d = new Date(dtInput.value);
+          if (isNaN(d.getTime())) return;
+          med.fechaInicio = formatSheetDate(d);
+          med.horaInicio = formatSheetTime(d);
+          saveMedToSheet(med, med.fechaInicio, med.horaInicio);
+          render();
+        });
+        startBox.querySelector(".btn-success").addEventListener("click", () => {
+          const now = new Date();
+          med.fechaInicio = formatSheetDate(now);
+          med.horaInicio = formatSheetTime(now);
+          med.state.taken[0] = true;
+          saveMedToSheet(med, med.fechaInicio, med.horaInicio);
+          render();
+        });
+        card.appendChild(startBox);
+
+        const list = document.createElement("div");
+        list.className = "doses-list";
+        if (startDate) {
+          for (let i = 0; i < totalDoses; i++) {
+            const dt = new Date(startDate.getTime() + i * intervalHrs * 3600 * 1000);
+            doseTimesISO.push(dt.toISOString());
+            const isTaken = !!med.state.taken[i];
+            if (isTaken) takenCount++;
+
+            const row = document.createElement("label");
+            row.className = `dose-item ${isTaken ? "taken" : ""}`;
+            row.innerHTML = `
+              <div class="dose-left">
+                <input type="checkbox" ${isTaken ? "checked" : ""} />
+                <strong>#${i + 1}</strong>
+                <span class="dose-label">${formatDisplay(dt)}</span>
+              </div>
+              <span style="font-size:0.75rem;color:#64748b;">${med.dosis}</span>
+            `;
+            row.querySelector("input").addEventListener("change", (e) => {
+              if (e.target.checked) med.state.taken[i] = true;
+              else delete med.state.taken[i];
+              saveMedToSheet(med);
+              render();
+            });
+            list.appendChild(row);
+          }
+        }
+        card.appendChild(list);
+
+        const footer = document.createElement("div");
+        footer.className = "med-footer";
+        footer.innerHTML = `<span>Progreso: <strong>${takenCount}/${startDate ? totalDoses : "-"}</strong></span>`;
+
+        const actions = document.createElement("div");
+        actions.style.display = "flex";
+        actions.style.gap = "6px";
+
+        if (startDate) {
+          const calBtn = document.createElement("button");
+          calBtn.className = "btn-warning";
+          calBtn.style.padding = "5px 9px";
+          calBtn.style.fontSize = "0.75rem";
+          calBtn.textContent = "📅 Alertas -5m";
+          calBtn.addEventListener("click", async () => {
+            statusMsg.textContent = `Creando ${doseTimesISO.length} alertas en Google Calendar...`;
+            try {
+              const res = await fetch(apiUrl, {
+                method: "POST",
+                body: JSON.stringify({
+                  action: "syncCalendar",
+                  sheet: currentPatient,
+                  medicamento: med.medicamento,
+                  dosis: med.dosis,
+                  doseTimes: doseTimesISO,
+                  pin: apiPin
+                })
+              });
+              const data = await res.json();
+              if (!data.ok) throw new Error(data.error);
+              statusMsg.textContent = `¡Listo! Se crearon ${data.created} recordatorios en tu Calendar (5 min antes).`;
+            } catch (err) {
+              statusMsg.textContent = `Error en Calendar: ${err.message}`;
+            }
+          });
+          actions.appendChild(calBtn);
+        }
+
+        const toggleBtn = document.createElement("button");
+        toggleBtn.className = med.state.disabled ? "btn-success" : "btn-danger-outline";
+        toggleBtn.style.padding = "5px 9px";
+        toggleBtn.style.fontSize = "0.75rem";
+        toggleBtn.textContent = med.state.disabled ? "Reactivar" : "Desactivar";
+        toggleBtn.addEventListener("click", () => {
+          med.state.disabled = !med.state.disabled;
+          saveMedToSheet(med);
+          render();
+        });
+        actions.appendChild(toggleBtn);
+
+        footer.appendChild(actions);
+        card.appendChild(footer);
+        medGrid.appendChild(card);
+      });
+    }
+  </script>
+</body>
+</html>
