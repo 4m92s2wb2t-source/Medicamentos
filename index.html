@@ -7,7 +7,7 @@
   <style>
     :root {
       --bg: #f4f6f9;
-      --card: rgba(255, 255, 255, 0.94);
+      --card: rgba(255, 255, 255, 0.96);
       --primary: #2563eb;
       --primary-hover: #1d4ed8;
       --success: #16a34a;
@@ -19,44 +19,56 @@
       --radius: 14px;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
     body {
       background-color: var(--bg);
       color: var(--text);
-      padding: 20px;
-      line-height: 1.5;
+      padding: 12px;
+      line-height: 1.45;
       min-height: 100vh;
       transition: background-color 0.3s ease;
     }
-    .container { max-width: 1120px; margin: 0 auto; }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      width: 100%;
+    }
 
     header {
       background: var(--card);
-      backdrop-filter: blur(8px);
-      padding: 20px 24px;
+      padding: 16px;
       border-radius: var(--radius);
       border: 1px solid var(--border);
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
     }
 
     .patient-banner {
       display: none;
       align-items: center;
-      gap: 16px;
+      gap: 14px;
       background: var(--card);
-      padding: 16px 22px;
+      padding: 14px 16px;
       border-radius: var(--radius);
       border: 2px solid rgba(15, 23, 42, 0.08);
-      margin-bottom: 18px;
+      margin-bottom: 14px;
       box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
     }
+
     .patient-avatar {
-      width: 78px;
-      height: 78px;
+      width: 64px;
+      height: 64px;
+      flex-shrink: 0;
       border-radius: 50%;
       object-fit: cover;
       border: 3px solid #fff;
@@ -64,106 +76,223 @@
       background: #e2e8f0;
       display: none;
     }
-    .patient-banner-info h2 { font-size: 1.5rem; margin-bottom: 2px; }
-    .patient-banner-info p { font-size: 0.85rem; color: var(--muted); }
 
-    h1 { font-size: 1.35rem; }
-    .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    .bar input[type="url"], .bar select, .bar input[type="text"], .bar input[type="password"] {
-      padding: 8px 12px;
+    .patient-banner-info h2 { font-size: 1.3rem; margin-bottom: 2px; }
+    .patient-banner-info p { font-size: 0.82rem; color: var(--muted); }
+
+    h1 { font-size: 1.25rem; }
+
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .bar input[type="url"],
+    .bar select,
+    .bar input[type="text"],
+    .bar input[type="password"] {
+      padding: 8px 10px;
       border: 1px solid var(--border);
       border-radius: 8px;
       font-size: 0.88rem;
       background: #fff;
+      max-width: 100%;
     }
-    .bar input[type="url"] { flex: 1; min-width: 220px; }
+
+    .bar input[type="url"] { flex: 1 1 200px; min-width: 0; }
+    .bar input[type="text"] { flex: 1 1 150px; min-width: 0; }
+    .bar input[type="password"] { width: 95px; }
     .bar input[type="color"] {
-      width: 40px; height: 36px; border: 1px solid var(--border);
-      border-radius: 8px; padding: 2px; cursor: pointer; background: #fff;
+      width: 40px;
+      height: 36px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      cursor: pointer;
+      background: #fff;
     }
 
     .theme-panel {
       display: none;
       background: #f8fafc;
       border: 1px dashed #cbd5e1;
-      padding: 10px 14px;
+      padding: 10px 12px;
       border-radius: 10px;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 8px;
       align-items: center;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
     }
 
     button {
-      cursor: pointer; border: none; border-radius: 8px; padding: 8px 14px;
-      font-size: 0.84rem; font-weight: 600; transition: 0.15s ease;
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      transition: background 0.15s ease;
     }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-hover); }
     .btn-success { background: var(--success); color: #fff; }
     .btn-warning { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
     .btn-secondary { background: #e2e8f0; color: var(--text); }
-    .btn-danger-outline { background: transparent; color: var(--danger); border: 1px solid #fecaca; padding: 6px 10px; font-size: 0.8rem; }
+    .btn-danger-outline {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+    }
 
-    .status { font-size: 0.83rem; color: var(--muted); }
+    .status { font-size: 0.82rem; color: var(--muted); word-break: break-word; }
 
+    /* Grid responsivo que nunca se empalma en celular */
     .med-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
-      gap: 18px;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 480px) {
+      .med-grid {
+        grid-template-columns: 1fr;
+      }
     }
 
     .med-card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 18px;
+      padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
       box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+      width: 100%;
+      min-width: 0;
     }
-    .med-card.disabled { opacity: 0.6; background: rgba(241, 245, 249, 0.9); }
+    .med-card.disabled { opacity: 0.6; background: rgba(241, 245, 249, 0.92); }
 
     .med-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-    .med-title { font-size: 1.1rem; font-weight: 700; }
-    .med-sub { font-size: 0.82rem; color: var(--muted); }
+    .med-title { font-size: 1.08rem; font-weight: 700; word-break: break-word; }
+    .med-sub { font-size: 0.8rem; color: var(--muted); }
 
-    .badge { font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; text-transform: uppercase; }
+    .badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
     .badge-req { background: #dbeafe; color: #1e40af; }
     .badge-opt { background: #f1f5f9; color: #475569; }
 
     .meta {
-      display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 0.84rem;
-      background: rgba(248, 250, 252, 0.9); padding: 8px 10px; border-radius: 8px; border: 1px solid #e2e8f0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      font-size: 0.82rem;
+      background: #f8fafc;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
     }
 
     .start-box {
-      background: #eff6ff; border: 1px dashed #93c5fd; padding: 10px;
-      border-radius: 8px; font-size: 0.84rem; display: flex; flex-direction: column; gap: 8px;
+      background: #eff6ff;
+      border: 1px dashed #93c5fd;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
-    .start-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    .start-controls input { padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.8rem; }
+    .start-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .start-controls input {
+      padding: 6px 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      flex: 1 1 170px;
+      min-width: 0;
+    }
 
-    .doses-list { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow-y: auto; }
+    /* Lista sin recortes para que el editor de desfase siempre se vea completo */
+    .doses-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .dose-section-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.03em;
+      margin-bottom: 2px;
+    }
+
     .dose-wrapper {
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 10px;
       background: #fff;
-      overflow: hidden;
+      width: 100%;
     }
     .dose-wrapper.taken { background: #f0fdf4; border-color: #bbf7d0; }
-    .dose-wrapper.shifted { border-color: #fcd34d; }
+    .dose-wrapper.next-dose { background: #eff6ff; border: 2px solid #60a5fa; }
+    .dose-wrapper.shifted { border-color: #f59e0b; }
 
     .dose-item {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      padding: 8px 10px; font-size: 0.83rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px;
+      font-size: 0.84rem;
     }
-    .dose-left { display: flex; align-items: center; gap: 8px; cursor: pointer; flex: 1; }
-    .dose-left input { width: 16px; height: 16px; accent-color: var(--success); cursor: pointer; }
+
+    .dose-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      flex: 1;
+      min-width: 0;
+    }
+    .dose-left input {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      accent-color: var(--success);
+      cursor: pointer;
+    }
+    .dose-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
     .dose-wrapper.taken .dose-label { text-decoration: line-through; color: var(--muted); }
 
-    .dose-right { display: flex; align-items: center; gap: 6px; }
+    .dose-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
     .shift-badge {
       font-size: 0.7rem;
       font-weight: 700;
@@ -173,36 +302,73 @@
       color: #92400e;
       white-space: nowrap;
     }
+
     .btn-icon {
-      padding: 3px 7px;
-      font-size: 0.76rem;
+      padding: 5px 8px;
+      font-size: 0.82rem;
       border-radius: 6px;
       background: #f1f5f9;
       color: #334155;
-      border: 1px solid #e2e8f0;
+      border: 1px solid #cbd5e1;
     }
     .btn-icon:hover { background: #e2e8f0; }
 
     .shift-editor {
       display: none;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-      padding: 8px 10px;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
       background: #fffbeb;
       border-top: 1px dashed #fcd34d;
-      font-size: 0.78rem;
+      border-bottom-left-radius: 9px;
+      border-bottom-right-radius: 9px;
+      font-size: 0.8rem;
     }
     .shift-editor input {
-      padding: 4px 6px;
+      width: 100%;
+      padding: 6px 8px;
       border: 1px solid #cbd5e1;
       border-radius: 6px;
-      font-size: 0.78rem;
+      font-size: 0.82rem;
+      background: #fff;
+    }
+    .shift-editor-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .toggle-all-btn {
+      width: 100%;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      padding: 8px;
+      font-size: 0.82rem;
+      border-radius: 8px;
+    }
+    .toggle-all-btn:hover { background: #e2e8f0; }
+
+    .all-done-msg {
+      padding: 10px;
+      text-align: center;
+      background: #f0fdf4;
+      color: #166534;
+      border: 1px solid #bbf7d0;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
     }
 
     .med-footer {
-      display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center;
-      padding-top: 8px; border-top: 1px solid var(--border); margin-top: auto; font-size: 0.8rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 0.8rem;
     }
   </style>
 </head>
@@ -211,8 +377,8 @@
     <header>
       <h1>Control de Toma de Medicamentos</h1>
       <div class="bar">
-        <input type="url" id="apiUrl" placeholder="Pega aquí la URL de tu Google Apps Script (.../exec)" />
-        <input type="password" id="apiPin" placeholder="PIN" style="width: 110px;" />
+        <input type="url" id="apiUrl" placeholder="URL de tu Google Apps Script (.../exec)" />
+        <input type="password" id="apiPin" placeholder="PIN" />
         <button class="btn-primary" id="connectBtn">Conectar</button>
       </div>
 
@@ -221,15 +387,15 @@
         <select id="patientSelect"></select>
         <button class="btn-secondary" id="refreshBtn">Actualizar</button>
         <button class="btn-secondary" id="toggleThemeBtn">🎨 Personalizar</button>
-        <input type="text" id="newPatientName" placeholder="Nombre nuevo paciente..." />
-        <button class="btn-success" id="addPatientBtn">+ Crear pestaña</button>
+        <input type="text" id="newPatientName" placeholder="Nuevo paciente..." />
+        <button class="btn-success" id="addPatientBtn">+ Crear</button>
       </div>
 
       <div class="theme-panel" id="themePanel">
-        <label><strong>Color de fondo:</strong></label>
+        <label><strong>Color:</strong></label>
         <input type="color" id="themeColor" value="#f4f6f9" />
-        <label><strong>URL de imagen / avatar:</strong></label>
-        <input type="url" id="themeImage" placeholder="https://.../imagen.png" style="flex:1; min-width:200px;" />
+        <label><strong>Imagen URL:</strong></label>
+        <input type="url" id="themeImage" placeholder="https://.../imagen.png" />
         <button class="btn-primary" id="saveThemeBtn">Guardar estilo</button>
       </div>
 
@@ -240,7 +406,7 @@
       <img id="bannerAvatar" class="patient-avatar" alt="Avatar del paciente" />
       <div class="patient-banner-info">
         <h2 id="bannerName">Paciente</h2>
-        <p>Verifica que este sea el paciente correcto antes de administrar el medicamento.</p>
+        <p>Verifica que este sea el paciente correcto antes de dar el medicamento.</p>
       </div>
     </div>
 
@@ -256,6 +422,11 @@
     let currentPatient = "";
     let themes = {};
     let meds = [];
+
+    // Controla qué tarjetas tienen desplegada la lista completa ("Ver más")
+    const expandedMeds = {};
+    // Controla qué toma específica tiene abierto el editor de desfase ("⏱")
+    const openEditors = {};
 
     const apiUrlInput = document.getElementById("apiUrl");
     const apiPinInput = document.getElementById("apiPin");
@@ -313,7 +484,7 @@
         });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error);
-        statusMsg.textContent = `Estilo guardado en tu Google Sheet para "${currentPatient}".`;
+        statusMsg.textContent = `Estilo guardado para "${currentPatient}".`;
       } catch (err) {
         statusMsg.textContent = `Error al guardar estilo: ${err.message}`;
       }
@@ -351,7 +522,7 @@
         if (!data.ok) throw new Error(data.error);
         nameInput.value = "";
         await loadPatients(name);
-        statusMsg.textContent = `Pestaña "${name}" creada. ¡Ya puedes personalizar su color e imagen!`;
+        statusMsg.textContent = `Pestaña "${name}" creada.`;
       } catch (err) {
         statusMsg.textContent = `Error al crear pestaña: ${err.message}`;
       }
@@ -375,7 +546,7 @@
     }
 
     async function loadPatients(selectName = "") {
-      statusMsg.textContent = "Cargando pacientes desde Google Sheet...";
+      statusMsg.textContent = "Cargando pacientes...";
       try {
         const res = await fetch(`${apiUrl}?action=list&pin=${encodeURIComponent(apiPin)}`);
         const data = await res.json();
@@ -423,7 +594,7 @@
     }
 
     async function saveMedToSheet(med, newFecha, newHora) {
-      statusMsg.textContent = `Guardando cambios de ${med.medicamento}...`;
+      statusMsg.textContent = `Guardando ${med.medicamento}...`;
       try {
         const payload = {
           action: "saveState",
@@ -438,7 +609,7 @@
         const res = await fetch(apiUrl, { method: "POST", body: JSON.stringify(payload) });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error);
-        statusMsg.textContent = `Guardado en Google Sheet (${med.medicamento}).`;
+        statusMsg.textContent = `Guardado (${med.medicamento}).`;
       } catch (err) {
         statusMsg.textContent = `Error al guardar: ${err.message}`;
       }
@@ -513,10 +684,87 @@
       return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${String(dateObj.getDate()).padStart(2, "0")}T${String(dateObj.getHours()).padStart(2, "0")}:${String(dateObj.getMinutes()).padStart(2, "0")}`;
     }
 
+    function buildDoseElement(med, dose, isNextHighlight, roleLabel) {
+      const editorKey = `${med.rowIndex}_${dose.index}`;
+      const isEditorOpen = !!openEditors[editorKey];
+
+      const wrapper = document.createElement("div");
+      wrapper.className = `dose-wrapper ${dose.isTaken ? "taken" : ""} ${isNextHighlight ? "next-dose" : ""} ${dose.overrideVal ? "shifted" : ""}`;
+
+      wrapper.innerHTML = `
+        <div class="dose-item">
+          <label class="dose-left">
+            <input type="checkbox" ${dose.isTaken ? "checked" : ""} />
+            <div class="dose-text">
+              <span style="font-size:0.74rem;color:#64748b;font-weight:700;">
+                ${roleLabel ? roleLabel + " · " : ""}Toma #${dose.index + 1}
+              </span>
+              <span class="dose-label"><strong>${formatDisplay(dose.effectiveTime)}</strong></span>
+            </div>
+          </label>
+          <div class="dose-right">
+            ${dose.shiftText ? `<span class="shift-badge">${dose.shiftText}</span>` : ""}
+            <button type="button" class="btn-icon toggle-shift-btn" title="Ajustar horario real / desfase">⏱</button>
+          </div>
+        </div>
+        <div class="shift-editor" style="display:${isEditorOpen ? "flex" : "none"};">
+          <span><strong>Hora real en que se dio la toma #${dose.index + 1}:</strong></span>
+          <input type="datetime-local" value="${toInputLocal(dose.effectiveTime)}" />
+          <div class="shift-editor-actions">
+            <button type="button" class="btn-primary save-shift-btn" style="padding:6px 10px;font-size:0.78rem;">Guardar y recalcular</button>
+            <button type="button" class="btn-success now-shift-btn" style="padding:6px 10px;font-size:0.78rem;">Fue ahora</button>
+            ${dose.overrideVal ? `<button type="button" class="btn-secondary reset-shift-btn" style="padding:6px 10px;font-size:0.78rem;">↺ Quitar desfase</button>` : ""}
+          </div>
+        </div>
+      `;
+
+      wrapper.querySelector('input[type="checkbox"]').addEventListener("change", (e) => {
+        if (e.target.checked) med.state.taken[dose.index] = true;
+        else delete med.state.taken[dose.index];
+        saveMedToSheet(med);
+        render();
+      });
+
+      wrapper.querySelector(".toggle-shift-btn").addEventListener("click", () => {
+        openEditors[editorKey] = !openEditors[editorKey];
+        render();
+      });
+
+      const shiftInput = wrapper.querySelector('input[type="datetime-local"]');
+      wrapper.querySelector(".save-shift-btn").addEventListener("click", () => {
+        if (!shiftInput.value) return;
+        med.state.actualTimes[dose.index] = shiftInput.value;
+        med.state.taken[dose.index] = true;
+        openEditors[editorKey] = false;
+        saveMedToSheet(med);
+        render();
+      });
+
+      wrapper.querySelector(".now-shift-btn").addEventListener("click", () => {
+        med.state.actualTimes[dose.index] = toInputLocal(new Date());
+        med.state.taken[dose.index] = true;
+        openEditors[editorKey] = false;
+        saveMedToSheet(med);
+        render();
+      });
+
+      const resetBtn = wrapper.querySelector(".reset-shift-btn");
+      if (resetBtn) {
+        resetBtn.addEventListener("click", () => {
+          delete med.state.actualTimes[dose.index];
+          openEditors[editorKey] = false;
+          saveMedToSheet(med);
+          render();
+        });
+      }
+
+      return wrapper;
+    }
+
     function render() {
       medGrid.innerHTML = "";
       if (meds.length === 0) {
-        medGrid.innerHTML = `<p style="background:rgba(255,255,255,0.85);padding:16px;border-radius:10px;color:#475569;">Esta pestaña aún no tiene medicamentos registrados. Agrégalos en tu Google Sheet y pulsa "Actualizar".</p>`;
+        medGrid.innerHTML = `<p style="background:rgba(255,255,255,0.9);padding:16px;border-radius:10px;color:#475569;">Esta pestaña aún no tiene medicamentos. Agrégalos en tu Google Sheet y pulsa "Actualizar".</p>`;
         return;
       }
 
@@ -530,8 +778,42 @@
         const durationDays = parseDurationDays(med.duracion);
         const totalDoses = durationDays ? Math.ceil((durationDays * 24) / intervalHrs) : 1;
 
+        const doses = [];
         const doseTimesISO = [];
         let takenCount = 0;
+
+        if (startDate) {
+          let runningTime = new Date(startDate.getTime());
+          for (let i = 0; i < totalDoses; i++) {
+            const expectedBeforeOverride = new Date(runningTime.getTime());
+            const overrideVal = med.state.actualTimes[i];
+            let effectiveTime = new Date(expectedBeforeOverride.getTime());
+            let shiftText = "";
+
+            if (overrideVal) {
+              const parsedOverride = new Date(overrideVal);
+              if (!isNaN(parsedOverride.getTime())) {
+                effectiveTime = parsedOverride;
+                const diffMins = Math.round((effectiveTime.getTime() - expectedBeforeOverride.getTime()) / 60000);
+                shiftText = formatShift(diffMins);
+              }
+            }
+
+            runningTime = new Date(effectiveTime.getTime() + intervalHrs * 3600 * 1000);
+            doseTimesISO.push(effectiveTime.toISOString());
+
+            const isTaken = !!med.state.taken[i];
+            if (isTaken) takenCount++;
+
+            doses.push({
+              index: i,
+              effectiveTime,
+              overrideVal,
+              shiftText,
+              isTaken
+            });
+          }
+        }
 
         card.innerHTML = `
           <div class="med-header">
@@ -548,14 +830,15 @@
           </div>
         `;
 
+        // Inicio manual (colapsable implícitamente o visible si no ha iniciado)
         const startBox = document.createElement("div");
         startBox.className = "start-box";
         startBox.innerHTML = `
-          <div><strong>${startDate ? "Inicio:" : "Sin iniciar:"}</strong> ${startDate ? formatDisplay(startDate) : "elige fecha y hora"}</div>
+          <div><strong>${startDate ? "Inicio:" : "Sin iniciar:"}</strong> ${startDate ? formatDisplay(startDate) : "elige cuándo empiezas"}</div>
           <div class="start-controls">
             <input type="datetime-local" value="${startDate ? toInputLocal(startDate) : toInputLocal(new Date())}" />
-            <button class="btn-primary" style="padding:5px 9px;font-size:0.78rem;">Fijar</button>
-            <button class="btn-success" style="padding:5px 9px;font-size:0.78rem;">Iniciar ahora</button>
+            <button class="btn-primary" style="padding:6px 10px;font-size:0.78rem;">Fijar</button>
+            <button class="btn-success" style="padding:6px 10px;font-size:0.78rem;">Iniciar ahora</button>
           </div>
         `;
         const dtInput = startBox.querySelector("input");
@@ -564,7 +847,7 @@
           if (isNaN(d.getTime())) return;
           med.fechaInicio = formatSheetDate(d);
           med.horaInicio = formatSheetTime(d);
-          med.state.actualTimes = {}; // Reinicia desfases si cambia el inicio base
+          med.state.actualTimes = {};
           saveMedToSheet(med, med.fechaInicio, med.horaInicio);
           render();
         });
@@ -579,102 +862,55 @@
         });
         card.appendChild(startBox);
 
-        const list = document.createElement("div");
-        list.className = "doses-list";
-        if (startDate) {
-          let runningTime = new Date(startDate.getTime());
+        // Lista de tomas: compacta (Última + Siguiente) o Completa ("Ver más")
+        if (startDate && doses.length > 0) {
+          const list = document.createElement("div");
+          list.className = "doses-list";
+          const isExpanded = !!expandedMeds[med.rowIndex];
 
-          for (let i = 0; i < totalDoses; i++) {
-            const expectedBeforeOverride = new Date(runningTime.getTime());
-            const overrideVal = med.state.actualTimes[i];
-            let effectiveTime = new Date(expectedBeforeOverride.getTime());
-            let shiftBadgeHTML = "";
-
-            if (overrideVal) {
-              const parsedOverride = new Date(overrideVal);
-              if (!isNaN(parsedOverride.getTime())) {
-                effectiveTime = parsedOverride;
-                const diffMins = Math.round((effectiveTime.getTime() - expectedBeforeOverride.getTime()) / 60000);
-                const shiftText = formatShift(diffMins);
-                if (shiftText) {
-                  shiftBadgeHTML = `<span class="shift-badge" title="Desfase registrado">${shiftText}</span>`;
-                }
+          if (!isExpanded) {
+            let lastTaken = null;
+            for (let i = doses.length - 1; i >= 0; i--) {
+              if (doses[i].isTaken) {
+                lastTaken = doses[i];
+                break;
               }
             }
+            const nextPending = doses.find(d => !d.isTaken) || null;
 
-            // La siguiente toma corre a partir del horario efectivo de esta toma + intervalo del doctor
-            runningTime = new Date(effectiveTime.getTime() + intervalHrs * 3600 * 1000);
-            doseTimesISO.push(effectiveTime.toISOString());
-
-            const isTaken = !!med.state.taken[i];
-            if (isTaken) takenCount++;
-
-            const wrapper = document.createElement("div");
-            wrapper.className = `dose-wrapper ${isTaken ? "taken" : ""} ${overrideVal ? "shifted" : ""}`;
-
-            wrapper.innerHTML = `
-              <div class="dose-item">
-                <label class="dose-left">
-                  <input type="checkbox" ${isTaken ? "checked" : ""} />
-                  <strong>#${i + 1}</strong>
-                  <span class="dose-label">${formatDisplay(effectiveTime)}</span>
-                </label>
-                <div class="dose-right">
-                  ${shiftBadgeHTML}
-                  <button type="button" class="btn-icon toggle-shift-btn" title="Registrar desfase / hora real">⏱</button>
-                </div>
-              </div>
-              <div class="shift-editor">
-                <span>Hora real:</span>
-                <input type="datetime-local" value="${toInputLocal(effectiveTime)}" />
-                <button type="button" class="btn-primary save-shift-btn" style="padding:4px 8px;font-size:0.74rem;">Recalcular</button>
-                <button type="button" class="btn-success now-shift-btn" style="padding:4px 8px;font-size:0.74rem;">Ahora</button>
-                ${overrideVal ? `<button type="button" class="btn-secondary reset-shift-btn" style="padding:4px 8px;font-size:0.74rem;" title="Quitar desfase">↺</button>` : ""}
-              </div>
-            `;
-
-            const chk = wrapper.querySelector('input[type="checkbox"]');
-            chk.addEventListener("change", (e) => {
-              if (e.target.checked) med.state.taken[i] = true;
-              else delete med.state.taken[i];
-              saveMedToSheet(med);
-              render();
-            });
-
-            const editor = wrapper.querySelector(".shift-editor");
-            wrapper.querySelector(".toggle-shift-btn").addEventListener("click", () => {
-              editor.style.display = editor.style.display === "flex" ? "none" : "flex";
-            });
-
-            const shiftInput = editor.querySelector('input[type="datetime-local"]');
-            editor.querySelector(".save-shift-btn").addEventListener("click", () => {
-              if (!shiftInput.value) return;
-              med.state.actualTimes[i] = shiftInput.value;
-              med.state.taken[i] = true;
-              saveMedToSheet(med);
-              render();
-            });
-
-            editor.querySelector(".now-shift-btn").addEventListener("click", () => {
-              med.state.actualTimes[i] = toInputLocal(new Date());
-              med.state.taken[i] = true;
-              saveMedToSheet(med);
-              render();
-            });
-
-            const resetBtn = editor.querySelector(".reset-shift-btn");
-            if (resetBtn) {
-              resetBtn.addEventListener("click", () => {
-                delete med.state.actualTimes[i];
-                saveMedToSheet(med);
-                render();
-              });
+            if (lastTaken) {
+              list.appendChild(buildDoseElement(med, lastTaken, false, "Última toma"));
             }
+            if (nextPending) {
+              list.appendChild(buildDoseElement(med, nextPending, true, "Próxima toma"));
+            } else {
+              const doneDiv = document.createElement("div");
+              doneDiv.className = "all-done-msg";
+              doneDiv.textContent = "✓ Todas las tomas completadas";
+              list.appendChild(doneDiv);
+            }
+          } else {
+            doses.forEach(d => {
+              list.appendChild(buildDoseElement(med, d, false, ""));
+            });
+          }
 
-            list.appendChild(wrapper);
+          card.appendChild(list);
+
+          if (doses.length > 2) {
+            const toggleBtn = document.createElement("button");
+            toggleBtn.type = "button";
+            toggleBtn.className = "toggle-all-btn";
+            toggleBtn.textContent = isExpanded
+              ? "▲ Mostrar solo última y siguiente"
+              : `▼ Ver todos los horarios (${doses.length})`;
+            toggleBtn.addEventListener("click", () => {
+              expandedMeds[med.rowIndex] = !isExpanded;
+              render();
+            });
+            card.appendChild(toggleBtn);
           }
         }
-        card.appendChild(list);
 
         const footer = document.createElement("div");
         footer.className = "med-footer";
@@ -706,7 +942,7 @@
               });
               const data = await res.json();
               if (!data.ok) throw new Error(data.error);
-              statusMsg.textContent = `¡Listo! Se crearon ${data.created} recordatorios en tu Calendar (5 min antes).`;
+              statusMsg.textContent = `¡Listo! ${data.created} recordatorios creados (5 min antes).`;
             } catch (err) {
               statusMsg.textContent = `Error en Calendar: ${err.message}`;
             }
