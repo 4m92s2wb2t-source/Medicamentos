@@ -150,7 +150,6 @@
 
     .status { font-size: 0.82rem; color: var(--muted); word-break: break-word; }
 
-    /* Grid responsivo que nunca se empalma en celular */
     .med-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -192,6 +191,7 @@
     }
     .badge-req { background: #dbeafe; color: #1e40af; }
     .badge-opt { background: #f1f5f9; color: #475569; }
+    .badge-perm { background: #ede9fe; color: #5b21b6; }
 
     .meta {
       display: flex;
@@ -229,20 +229,10 @@
       min-width: 0;
     }
 
-    /* Lista sin recortes para que el editor de desfase siempre se vea completo */
     .doses-list {
       display: flex;
       flex-direction: column;
       gap: 8px;
-    }
-
-    .dose-section-label {
-      font-size: 0.72rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      color: var(--muted);
-      letter-spacing: 0.03em;
-      margin-bottom: 2px;
     }
 
     .dose-wrapper {
@@ -423,9 +413,7 @@
     let themes = {};
     let meds = [];
 
-    // Controla qué tarjetas tienen desplegada la lista completa ("Ver más")
     const expandedMeds = {};
-    // Controla qué toma específica tiene abierto el editor de desfase ("⏱")
     const openEditors = {};
 
     const apiUrlInput = document.getElementById("apiUrl");
@@ -615,6 +603,15 @@
       }
     }
 
+    function isPermanentDuration(str) {
+      if (!str) return false;
+      const lower = str.toLowerCase();
+      return lower.includes("permanente") ||
+             lower.includes("vida") ||
+             lower.includes("continuo") ||
+             lower.includes("indefinido");
+    }
+
     function parseDurationDays(str) {
       if (!str) return null;
       const lower = str.toLowerCase();
@@ -774,9 +771,12 @@
         const isReq = (med.obligatorio || "").toLowerCase().startsWith("s");
 
         const startDate = parseDateTime(med.fechaInicio, med.horaInicio);
-        const intervalHrs = parseIntervalHours(med.intervalo);
-        const durationDays = parseDurationDays(med.duracion);
-        const totalDoses = durationDays ? Math.ceil((durationDays * 24) / intervalHrs) : 1;
+        const isPermanent = isPermanentDuration(med.duracion);
+        const intervalHrs = isPermanent ? 24 : parseIntervalHours(med.intervalo);
+        const durationDays = isPermanent ? null : parseDurationDays(med.duracion);
+        const totalDoses = isPermanent
+          ? 14
+          : (durationDays ? Math.ceil((durationDays * 24) / intervalHrs) : 1);
 
         const doses = [];
         const doseTimesISO = [];
@@ -821,16 +821,18 @@
               <div class="med-title">${med.medicamento}</div>
               <div class="med-sub">${med.sustancia}</div>
             </div>
-            <span class="badge ${isReq ? "badge-req" : "badge-opt"}">${isReq ? "Obligatorio" : "Opcional"}</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+              ${isPermanent ? `<span class="badge badge-perm">∞ Permanente</span>` : ""}
+              <span class="badge ${isReq ? "badge-req" : "badge-opt"}">${isReq ? "Obligatorio" : "Opcional"}</span>
+            </div>
           </div>
           <div class="meta">
             <span><strong>Dosis:</strong> ${med.dosis || "-"}</span>
-            <span><strong>Cada:</strong> ${med.intervalo || "-"}</span>
+            <span><strong>Cada:</strong> ${isPermanent ? "24 horas (diario)" : (med.intervalo || "-")}</span>
             <span><strong>Duración:</strong> ${med.duracion || "Según necesidad"}</span>
           </div>
         `;
 
-        // Inicio manual (colapsable implícitamente o visible si no ha iniciado)
         const startBox = document.createElement("div");
         startBox.className = "start-box";
         startBox.innerHTML = `
@@ -862,7 +864,6 @@
         });
         card.appendChild(startBox);
 
-        // Lista de tomas: compacta (Última + Siguiente) o Completa ("Ver más")
         if (startDate && doses.length > 0) {
           const list = document.createElement("div");
           list.className = "doses-list";
@@ -914,7 +915,7 @@
 
         const footer = document.createElement("div");
         footer.className = "med-footer";
-        footer.innerHTML = `<span>Progreso: <strong>${takenCount}/${startDate ? totalDoses : "-"}</strong></span>`;
+        footer.innerHTML = `<span>Progreso: <strong>${takenCount}/${isPermanent ? "∞ (diario)" : (startDate ? totalDoses : "-")}</strong></span>`;
 
         const actions = document.createElement("div");
         actions.style.display = "flex";
@@ -925,9 +926,11 @@
           calBtn.className = "btn-warning";
           calBtn.style.padding = "5px 9px";
           calBtn.style.fontSize = "0.75rem";
-          calBtn.textContent = "📅 Alertas -5m";
+          calBtn.textContent = isPermanent ? "📅 Diario -5m" : "📅 Alertas -5m";
           calBtn.addEventListener("click", async () => {
-            statusMsg.textContent = `Creando ${doseTimesISO.length} alertas en Google Calendar...`;
+            statusMsg.textContent = isPermanent
+              ? `Creando alerta diaria permanente en Google Calendar...`
+              : `Creando ${doseTimesISO.length} alertas en Google Calendar...`;
             try {
               const res = await fetch(apiUrl, {
                 method: "POST",
@@ -936,13 +939,17 @@
                   sheet: currentPatient,
                   medicamento: med.medicamento,
                   dosis: med.dosis,
+                  isPermanent,
+                  startTimeISO: startDate ? startDate.toISOString() : null,
                   doseTimes: doseTimesISO,
                   pin: apiPin
                 })
               });
               const data = await res.json();
               if (!data.ok) throw new Error(data.error);
-              statusMsg.textContent = `¡Listo! ${data.created} recordatorios creados (5 min antes).`;
+              statusMsg.textContent = isPermanent
+                ? `¡Listo! Se creó la alerta diaria permanente (5 min antes).`
+                : `¡Listo! ${data.created} recordatorios creados (5 min antes).`;
             } catch (err) {
               statusMsg.textContent = `Error en Calendar: ${err.message}`;
             }
