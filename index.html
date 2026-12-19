@@ -109,7 +109,7 @@
 
     .med-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
       gap: 18px;
     }
 
@@ -145,16 +145,60 @@
     .start-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .start-controls input { padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.8rem; }
 
-    .doses-list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
-    .dose-item {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
-      font-size: 0.84rem; cursor: pointer; background: #fff;
+    .doses-list { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow-y: auto; }
+    .dose-wrapper {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      overflow: hidden;
     }
-    .dose-item.taken { background: #f0fdf4; border-color: #bbf7d0; }
-    .dose-item.taken .dose-label { text-decoration: line-through; color: var(--muted); }
-    .dose-left { display: flex; align-items: center; gap: 8px; }
-    .dose-left input { width: 16px; height: 16px; accent-color: var(--success); }
+    .dose-wrapper.taken { background: #f0fdf4; border-color: #bbf7d0; }
+    .dose-wrapper.shifted { border-color: #fcd34d; }
+
+    .dose-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 8px 10px; font-size: 0.83rem;
+    }
+    .dose-left { display: flex; align-items: center; gap: 8px; cursor: pointer; flex: 1; }
+    .dose-left input { width: 16px; height: 16px; accent-color: var(--success); cursor: pointer; }
+    .dose-wrapper.taken .dose-label { text-decoration: line-through; color: var(--muted); }
+
+    .dose-right { display: flex; align-items: center; gap: 6px; }
+    .shift-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: #fef3c7;
+      color: #92400e;
+      white-space: nowrap;
+    }
+    .btn-icon {
+      padding: 3px 7px;
+      font-size: 0.76rem;
+      border-radius: 6px;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #e2e8f0;
+    }
+    .btn-icon:hover { background: #e2e8f0; }
+
+    .shift-editor {
+      display: none;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      padding: 8px 10px;
+      background: #fffbeb;
+      border-top: 1px dashed #fcd34d;
+      font-size: 0.78rem;
+    }
+    .shift-editor input {
+      padding: 4px 6px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.78rem;
+    }
 
     .med-footer {
       display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center;
@@ -364,9 +408,10 @@
         if (!data.ok) throw new Error(data.error);
 
         meds = data.meds.map(m => {
-          let st = { taken: {}, disabled: false };
+          let st = { taken: {}, disabled: false, actualTimes: {} };
           try { st = JSON.parse(m.estadoJSON || "{}"); } catch {}
           if (!st.taken) st.taken = {};
+          if (!st.actualTimes) st.actualTimes = {};
           return { ...m, state: st };
         });
 
@@ -441,6 +486,17 @@
       return `${days[dateObj.getDay()]} ${dd}/${mm} · ${h}:${m}${ap}`;
     }
 
+    function formatShift(diffMinutes) {
+      const abs = Math.abs(diffMinutes);
+      if (abs < 1) return "";
+      const sign = diffMinutes > 0 ? "+" : "-";
+      const hrs = Math.floor(abs / 60);
+      const mins = abs % 60;
+      if (hrs > 0 && mins > 0) return `${sign}${hrs}h ${mins}m`;
+      if (hrs > 0) return `${sign}${hrs}h`;
+      return `${sign}${mins}m`;
+    }
+
     function formatSheetDate(dateObj) {
       return `${String(dateObj.getDate()).padStart(2, "0")}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${dateObj.getFullYear()}`;
     }
@@ -508,6 +564,7 @@
           if (isNaN(d.getTime())) return;
           med.fechaInicio = formatSheetDate(d);
           med.horaInicio = formatSheetTime(d);
+          med.state.actualTimes = {}; // Reinicia desfases si cambia el inicio base
           saveMedToSheet(med, med.fechaInicio, med.horaInicio);
           render();
         });
@@ -515,6 +572,7 @@
           const now = new Date();
           med.fechaInicio = formatSheetDate(now);
           med.horaInicio = formatSheetTime(now);
+          med.state.actualTimes = {};
           med.state.taken[0] = true;
           saveMedToSheet(med, med.fechaInicio, med.horaInicio);
           render();
@@ -524,29 +582,96 @@
         const list = document.createElement("div");
         list.className = "doses-list";
         if (startDate) {
+          let runningTime = new Date(startDate.getTime());
+
           for (let i = 0; i < totalDoses; i++) {
-            const dt = new Date(startDate.getTime() + i * intervalHrs * 3600 * 1000);
-            doseTimesISO.push(dt.toISOString());
+            const expectedBeforeOverride = new Date(runningTime.getTime());
+            const overrideVal = med.state.actualTimes[i];
+            let effectiveTime = new Date(expectedBeforeOverride.getTime());
+            let shiftBadgeHTML = "";
+
+            if (overrideVal) {
+              const parsedOverride = new Date(overrideVal);
+              if (!isNaN(parsedOverride.getTime())) {
+                effectiveTime = parsedOverride;
+                const diffMins = Math.round((effectiveTime.getTime() - expectedBeforeOverride.getTime()) / 60000);
+                const shiftText = formatShift(diffMins);
+                if (shiftText) {
+                  shiftBadgeHTML = `<span class="shift-badge" title="Desfase registrado">${shiftText}</span>`;
+                }
+              }
+            }
+
+            // La siguiente toma corre a partir del horario efectivo de esta toma + intervalo del doctor
+            runningTime = new Date(effectiveTime.getTime() + intervalHrs * 3600 * 1000);
+            doseTimesISO.push(effectiveTime.toISOString());
+
             const isTaken = !!med.state.taken[i];
             if (isTaken) takenCount++;
 
-            const row = document.createElement("label");
-            row.className = `dose-item ${isTaken ? "taken" : ""}`;
-            row.innerHTML = `
-              <div class="dose-left">
-                <input type="checkbox" ${isTaken ? "checked" : ""} />
-                <strong>#${i + 1}</strong>
-                <span class="dose-label">${formatDisplay(dt)}</span>
+            const wrapper = document.createElement("div");
+            wrapper.className = `dose-wrapper ${isTaken ? "taken" : ""} ${overrideVal ? "shifted" : ""}`;
+
+            wrapper.innerHTML = `
+              <div class="dose-item">
+                <label class="dose-left">
+                  <input type="checkbox" ${isTaken ? "checked" : ""} />
+                  <strong>#${i + 1}</strong>
+                  <span class="dose-label">${formatDisplay(effectiveTime)}</span>
+                </label>
+                <div class="dose-right">
+                  ${shiftBadgeHTML}
+                  <button type="button" class="btn-icon toggle-shift-btn" title="Registrar desfase / hora real">⏱</button>
+                </div>
               </div>
-              <span style="font-size:0.75rem;color:#64748b;">${med.dosis}</span>
+              <div class="shift-editor">
+                <span>Hora real:</span>
+                <input type="datetime-local" value="${toInputLocal(effectiveTime)}" />
+                <button type="button" class="btn-primary save-shift-btn" style="padding:4px 8px;font-size:0.74rem;">Recalcular</button>
+                <button type="button" class="btn-success now-shift-btn" style="padding:4px 8px;font-size:0.74rem;">Ahora</button>
+                ${overrideVal ? `<button type="button" class="btn-secondary reset-shift-btn" style="padding:4px 8px;font-size:0.74rem;" title="Quitar desfase">↺</button>` : ""}
+              </div>
             `;
-            row.querySelector("input").addEventListener("change", (e) => {
+
+            const chk = wrapper.querySelector('input[type="checkbox"]');
+            chk.addEventListener("change", (e) => {
               if (e.target.checked) med.state.taken[i] = true;
               else delete med.state.taken[i];
               saveMedToSheet(med);
               render();
             });
-            list.appendChild(row);
+
+            const editor = wrapper.querySelector(".shift-editor");
+            wrapper.querySelector(".toggle-shift-btn").addEventListener("click", () => {
+              editor.style.display = editor.style.display === "flex" ? "none" : "flex";
+            });
+
+            const shiftInput = editor.querySelector('input[type="datetime-local"]');
+            editor.querySelector(".save-shift-btn").addEventListener("click", () => {
+              if (!shiftInput.value) return;
+              med.state.actualTimes[i] = shiftInput.value;
+              med.state.taken[i] = true;
+              saveMedToSheet(med);
+              render();
+            });
+
+            editor.querySelector(".now-shift-btn").addEventListener("click", () => {
+              med.state.actualTimes[i] = toInputLocal(new Date());
+              med.state.taken[i] = true;
+              saveMedToSheet(med);
+              render();
+            });
+
+            const resetBtn = editor.querySelector(".reset-shift-btn");
+            if (resetBtn) {
+              resetBtn.addEventListener("click", () => {
+                delete med.state.actualTimes[i];
+                saveMedToSheet(med);
+                render();
+              });
+            }
+
+            list.appendChild(wrapper);
           }
         }
         card.appendChild(list);
