@@ -507,7 +507,21 @@
       const nameInput = document.getElementById("newPatientName");
       const name = nameInput.value.trim();
       if (!name) return;
-      statusMsg.textContent = `Creando pestaña para "${name}"...`; try { const res = await fetch(apiUrl, { method: "POST", body: JSON.stringify({ action: "createPatient", name, pin: apiPin }) }); const data = await res.json(); if (!data.ok) throw new Error(data.error); nameInput.value = ""; await loadPatients(name); statusMsg.textContent = `Pestaña "${name}" creada.`;
+      statusMsg.textContent = `Creando pestaña para "${name}"...`;
+      try {
+        const res = await fetch(apiUrl, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "createPatient",
+            name,
+            pin: apiPin
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+        nameInput.value = "";
+        await loadPatients(name);
+        statusMsg.textContent = `Pestaña "${name}" creada.`;
       } catch (err) {
         statusMsg.textContent = `Error al crear pestaña: ${err.message}`;
       }
@@ -559,7 +573,19 @@
     async function loadMeds(sheetName) {
       statusMsg.textContent = `Cargando medicamentos de "${sheetName}"...`;
       try {
-        const res = await fetch(`${apiUrl}?action=get&sheet=${encodeURIComponent(sheetName)}&pin=${encodeURIComponent(apiPin)}`); const data = await res.json(); if (!data.ok) throw new Error(data.error);  meds = data.meds.map(m => { let st = { taken: {}, disabled: false, actualTimes: {} }; try { st = JSON.parse(m.estadoJSON \vert{}\vert{} "{}"); } catch {} if (!st.taken) st.taken = {}; if (!st.actualTimes) st.actualTimes = {}; return { ...m, state: st }; });  statusMsg.textContent = `Sincronizado: ${meds.length} medicamentos en "${sheetName}".`;
+        const res = await fetch(`${apiUrl}?action=get&sheet=${encodeURIComponent(sheetName)}&pin=${encodeURIComponent(apiPin)}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+
+        meds = data.meds.map(m => {
+          let st = { taken: {}, disabled: false, actualTimes: {} };
+          try { st = JSON.parse(m.estadoJSON || "{}"); } catch {}
+          if (!st.taken) st.taken = {};
+          if (!st.actualTimes) st.actualTimes = {};
+          return { ...m, state: st };
+        });
+
+        statusMsg.textContent = `Sincronizado: ${meds.length} medicamentos en "${sheetName}".`;
         render();
       } catch (err) {
         statusMsg.textContent = `Error al leer medicamentos: ${err.message}`;
@@ -567,19 +593,111 @@
     }
 
     async function saveMedToSheet(med, newFecha, newHora) {
-      statusMsg.textContent = `Guardando ${med.medicamento}...`; try { const payload = { action: "saveState", sheet: currentPatient, rowIndex: med.rowIndex, estadoJSON: JSON.stringify(med.state), pin: apiPin }; if (newFecha !== undefined) payload.fechaInicio = newFecha; if (newHora !== undefined) payload.horaInicio = newHora;  const res = await fetch(apiUrl, { method: "POST", body: JSON.stringify(payload) }); const data = await res.json(); if (!data.ok) throw new Error(data.error); statusMsg.textContent = `Guardado (${med.medicamento}).`;
+      statusMsg.textContent = `Guardando ${med.medicamento}...`;
+      try {
+        const payload = {
+          action: "saveState",
+          sheet: currentPatient,
+          rowIndex: med.rowIndex,
+          estadoJSON: JSON.stringify(med.state),
+          pin: apiPin
+        };
+        if (newFecha !== undefined) payload.fechaInicio = newFecha;
+        if (newHora !== undefined) payload.horaInicio = newHora;
+
+        const res = await fetch(apiUrl, { method: "POST", body: JSON.stringify(payload) });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+        statusMsg.textContent = `Guardado (${med.medicamento}).`;
       } catch (err) {
-        statusMsg.textContent = `Error al guardar: ${err.message}`; } }  function isPermanentDuration(str) { if (!str) return false; const lower = str.toLowerCase(); return lower.includes("permanente") \vert{}\vert{} lower.includes("vida") \vert{}\vert{} lower.includes("continuo") \vert{}\vert{} lower.includes("indefinido"); }  function parseDurationDays(str) { if (!str) return null; const lower = str.toLowerCase(); const m = lower.match(/\d+/); if (!m) return null; return lower.includes("semana") ? parseInt(m[0], 10) * 7 : parseInt(m[0], 10); }  function parseIntervalHours(str) { const m = (str \vert{}\vert{} "").match(/\d+/); return m ? parseInt(m[0], 10) : 8; }  function parseDateTime(dateStr, timeStr) { if (!dateStr \vert{}\vert{} !timeStr) return null; const dp = dateStr.trim().split(/[-/]/); if (dp.length !== 3) return null; let d, mo, y; if (dp[0].length === 4) { y = +dp[0]; mo = +dp[1] - 1; d = +dp[2]; } else { d = +dp[0]; mo = +dp[1] - 1; y = +dp[2]; }  const tm = timeStr.trim().toLowerCase().replace(/\s+/g, "").match(/(\d{1,2}):(\d{2})(am\vert{}pm)?/); if (!tm) return null; let h = +tm[1], mi = +tm[2]; if (tm[3] === "pm" && h < 12) h += 12; if (tm[3] === "am" && h === 12) h = 0;  const obj = new Date(y, mo, d, h, mi, 0, 0); return isNaN(obj.getTime()) ? null : obj; }  function formatDisplay(dateObj) { const days = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"]; const dd = String(dateObj.getDate()).padStart(2, "0"); const mm = String(dateObj.getMonth() + 1).padStart(2, "0"); let h = dateObj.getHours(); const m = String(dateObj.getMinutes()).padStart(2, "0"); const ap = h >= 12 ? "pm" : "am"; h = h \% 12 \vert{}\vert{} 12; return `${days[dateObj.getDay()]} ${dd}/${mm} · ${h}:${m}${ap}`; }  function formatShift(diffMinutes) { const abs = Math.abs(diffMinutes); if (abs < 1) return ""; const sign = diffMinutes > 0 ? "+" : "-"; const hrs = Math.floor(abs / 60); const mins = abs \% 60; if (hrs > 0 && mins > 0) return `${sign}${hrs}h${mins}m`;
+        statusMsg.textContent = `Error al guardar: ${err.message}`;
+      }
+    }
+
+    function isPermanentDuration(str) {
+      if (!str) return false;
+      const lower = str.toLowerCase();
+      return lower.includes("permanente") ||
+             lower.includes("vida") ||
+             lower.includes("continuo") ||
+             lower.includes("indefinido");
+    }
+
+    function parseDurationDays(str) {
+      if (!str) return null;
+      const lower = str.toLowerCase();
+      const m = lower.match(/\d+/);
+      if (!m) return null;
+      return lower.includes("semana") ? parseInt(m[0], 10) * 7 : parseInt(m[0], 10);
+    }
+
+    function parseIntervalHours(str) {
+      const m = (str || "").match(/\d+/);
+      return m ? parseInt(m[0], 10) : 8;
+    }
+
+    function parseDateTime(dateStr, timeStr) {
+      if (!dateStr || !timeStr) return null;
+      const dp = dateStr.trim().split(/[-/]/);
+      if (dp.length !== 3) return null;
+      let d, mo, y;
+      if (dp[0].length === 4) { y = +dp[0]; mo = +dp[1] - 1; d = +dp[2]; }
+      else { d = +dp[0]; mo = +dp[1] - 1; y = +dp[2]; }
+
+      const tm = timeStr.trim().toLowerCase().replace(/\s+/g, "").match(/(\d{1,2}):(\d{2})(am|pm)?/);
+      if (!tm) return null;
+      let h = +tm[1], mi = +tm[2];
+      if (tm[3] === "pm" && h < 12) h += 12;
+      if (tm[3] === "am" && h === 12) h = 0;
+
+      const obj = new Date(y, mo, d, h, mi, 0, 0);
+      return isNaN(obj.getTime()) ? null : obj;
+    }
+
+    function formatDisplay(dateObj) {
+      const days = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+      const dd = String(dateObj.getDate()).padStart(2, "0");
+      const mm = String(dateObj.getMonth() + 1).padStart(2, "0");
+      let h = dateObj.getHours();
+      const m = String(dateObj.getMinutes()).padStart(2, "0");
+      const ap = h >= 12 ? "pm" : "am";
+      h = h % 12 || 12;
+      return `${days[dateObj.getDay()]} ${dd}/${mm} · ${h}:${m}${ap}`;
+    }
+
+    function formatShift(diffMinutes) {
+      const abs = Math.abs(diffMinutes);
+      if (abs < 1) return "";
+      const sign = diffMinutes > 0 ? "+" : "-";
+      const hrs = Math.floor(abs / 60);
+      const mins = abs % 60;
+      if (hrs > 0 && mins > 0) return `${sign}${hrs}h ${mins}m`;
       if (hrs > 0) return `${sign}${hrs}h`;
       return `${sign}${mins}m`;
     }
 
     function formatSheetDate(dateObj) {
-      return `${String(dateObj.getDate()).padStart(2, "0")}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${dateObj.getFullYear()}`; }  function formatSheetTime(dateObj) { let h = dateObj.getHours(); const m = String(dateObj.getMinutes()).padStart(2, "0"); const ap = h >= 12 ? "pm" : "am"; h = h \% 12 \vert{}\vert{} 12; return `${h}:${m}${ap}`;
+      return `${String(dateObj.getDate()).padStart(2, "0")}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${dateObj.getFullYear()}`;
+    }
+
+    function formatSheetTime(dateObj) {
+      let h = dateObj.getHours();
+      const m = String(dateObj.getMinutes()).padStart(2, "0");
+      const ap = h >= 12 ? "pm" : "am";
+      h = h % 12 || 12;
+      return `${h}:${m}${ap}`;
     }
 
     function toInputLocal(dateObj) {
-      return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${String(dateObj.getDate()).padStart(2, "0")}T${String(dateObj.getHours()).padStart(2, "0")}:${String(dateObj.getMinutes()).padStart(2, "0")}`; }  function buildDoseElement(med, dose, isNextHighlight, roleLabel) { const editorKey = `${med.rowIndex}_${dose.index}`; const isEditorOpen = !!openEditors[editorKey];  const wrapper = document.createElement("div"); wrapper.className = `dose-wrapper ${dose.isTaken ? "taken" : ""} ${isNextHighlight ? "next-dose" : ""} ${dose.overrideVal ? "shifted" : ""}`;
+      return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${String(dateObj.getDate()).padStart(2, "0")}T${String(dateObj.getHours()).padStart(2, "0")}:${String(dateObj.getMinutes()).padStart(2, "0")}`;
+    }
+
+    function buildDoseElement(med, dose, isNextHighlight, roleLabel) {
+      const editorKey = `${med.rowIndex}_${dose.index}`;
+      const isEditorOpen = !!openEditors[editorKey];
+
+      const wrapper = document.createElement("div");
+      wrapper.className = `dose-wrapper ${dose.isTaken ? "taken" : ""} ${isNextHighlight ? "next-dose" : ""} ${dose.overrideVal ? "shifted" : ""}`;
 
       wrapper.innerHTML = `
         <div class="dose-item">
@@ -858,4 +976,51 @@
           calBtn.textContent = isPermanent ? "📅 Diario -5m" : "📅 Alertas -5m";
           calBtn.addEventListener("click", async () => {
             statusMsg.textContent = isPermanent
-              ? `Creando alerta diaria permanente en Google
+              ? `Creando alerta diaria permanente en Google Calendar...`
+              : `Creando ${doseTimesISO.length} alertas en Google Calendar...`;
+            try {
+              const res = await fetch(apiUrl, {
+                method: "POST",
+                body: JSON.stringify({
+                  action: "syncCalendar",
+                  sheet: currentPatient,
+                  medicamento: med.medicamento,
+                  dosis: med.dosis,
+                  isPermanent,
+                  startTimeISO: startDate ? startDate.toISOString() : null,
+                  doseTimes: doseTimesISO,
+                  pin: apiPin
+                })
+              });
+              const data = await res.json();
+              if (!data.ok) throw new Error(data.error);
+              statusMsg.textContent = isPermanent
+                ? `¡Listo! Se creó la alerta diaria permanente (5 min antes).`
+                : `¡Listo! ${data.created} recordatorios creados (5 min antes).`;
+            } catch (err) {
+              statusMsg.textContent = `Error en Calendar: ${err.message}`;
+            }
+          });
+          actions.appendChild(calBtn);
+        }
+
+        const toggleBtn = document.createElement("button");
+        toggleBtn.className = med.state.disabled ? "btn-success" : "btn-danger-outline";
+        toggleBtn.style.padding = "5px 9px";
+        toggleBtn.style.fontSize = "0.75rem";
+        toggleBtn.textContent = med.state.disabled ? "Reactivar" : "Desactivar";
+        toggleBtn.addEventListener("click", () => {
+          med.state.disabled = !med.state.disabled;
+          saveMedToSheet(med);
+          render();
+        });
+        actions.appendChild(toggleBtn);
+
+        footer.appendChild(actions);
+        card.appendChild(footer);
+        medGrid.appendChild(card);
+      });
+    }
+  </script>
+</body>
+</html>
