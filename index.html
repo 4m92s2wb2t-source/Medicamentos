@@ -3,6 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Ícono principal (PNG o SVG) -->
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32x32.png">
+  <link rel="icon" type="image/svg+xml" href="https://cdn-icons-png.flaticon.com/256/2681/2681803.png">
+
+  <!-- Respaldo para navegadores más viejos -->
+  <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon">
+
+  <!-- iPhone / iPad -->
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
+
+  <!-- PWA / Android -->
+  <link rel="manifest" href="/manifest.json">
   <title>Control de Medicamentos</title>
   <style>
     :root {
@@ -39,6 +51,84 @@
       max-width: 1120px;
       margin: 0 auto;
       width: 100%;
+    }
+
+    /* Barra fija superior para medicamentos de la próxima hora o vencidos */
+    .due-sticky {
+      position: sticky;
+      top: 8px;
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      background: #fff7ed;
+      border: 2px solid #f59e0b;
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+    }
+    .due-sticky-title {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #9a3412;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .due-sticky-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .due-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #ffffff;
+      border: 1px solid #fed7aa;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.86rem;
+    }
+    .due-item.overdue {
+      border-color: #f87171;
+      background: #fef2f2;
+    }
+    .due-item label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      cursor: pointer;
+      min-width: 0;
+    }
+    .due-item input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--success);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .due-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .due-med {
+      font-weight: 700;
+      color: var(--text);
+    }
+    .due-time {
+      font-size: 0.78rem;
+      color: #b45309;
+      font-weight: 600;
+    }
+    .due-item.overdue .due-time {
+      color: #dc2626;
     }
 
     header {
@@ -138,7 +228,6 @@
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-hover); }
     .btn-success { background: var(--success); color: #fff; }
-    .btn-danger { background: var(--danger); color: #fff; }
     .btn-started {
       background: var(--danger);
       color: #fff;
@@ -375,6 +464,15 @@
 </head>
 <body>
   <div class="container">
+    <!-- Panel fijo superior: tomas vencidas o dentro de los próximos 60 minutos -->
+    <section class="due-sticky" id="dueSticky">
+      <div class="due-sticky-title">
+        <span>⏰ Próxima hora / Pendientes</span>
+        <span id="dueCount">0</span>
+      </div>
+      <div class="due-sticky-list" id="dueStickyList"></div>
+    </section>
+
     <header>
       <h1>Control de Toma de Medicamentos</h1>
       <div class="bar">
@@ -427,6 +525,9 @@
     const expandedMeds = {};
     const openEditors = {};
 
+    const dueSticky = document.getElementById("dueSticky");
+    const dueStickyList = document.getElementById("dueStickyList");
+    const dueCount = document.getElementById("dueCount");
     const apiUrlInput = document.getElementById("apiUrl");
     const apiPinInput = document.getElementById("apiPin");
     const patientBar = document.getElementById("patientBar");
@@ -445,6 +546,11 @@
       apiPinInput.value = apiPin;
       loadPatients();
     }
+
+    // Actualiza la barra superior automáticamente cada minuto
+    setInterval(() => {
+      if (meds.length > 0) render();
+    }, 60000);
 
     document.getElementById("connectBtn").addEventListener("click", () => {
       apiUrl = apiUrlInput.value.trim();
@@ -578,10 +684,11 @@
         if (!data.ok) throw new Error(data.error);
 
         meds = data.meds.map(m => {
-          let st = { taken: {}, disabled: false, actualTimes: {} };
+          let st = { taken: {}, disabled: false, actualTimes: {}, eventIds: [] };
           try { st = JSON.parse(m.estadoJSON || "{}"); } catch {}
           if (!st.taken) st.taken = {};
           if (!st.actualTimes) st.actualTimes = {};
+          if (!Array.isArray(st.eventIds)) st.eventIds = [];
           return { ...m, state: st };
         });
 
@@ -611,6 +718,44 @@
         statusMsg.textContent = `Guardado (${med.medicamento}).`;
       } catch (err) {
         statusMsg.textContent = `Error al guardar: ${err.message}`;
+      }
+    }
+
+    // Reemplaza los eventos del medicamento en Google Calendar sin duplicar
+    async function syncMedCalendar(med, calcData, silent = false) {
+      if (!calcData.startDate) return;
+      if (!silent) {
+        statusMsg.textContent = calcData.isPermanent
+          ? `Actualizando alerta diaria de ${med.medicamento}...`
+          : `Actualizando ${calcData.doseTimesISO.length} alertas de ${med.medicamento}...`;
+      }
+      try {
+        const res = await fetch(apiUrl, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "syncCalendar",
+            sheet: currentPatient,
+            medicamento: med.medicamento,
+            dosis: med.dosis,
+            isPermanent: calcData.isPermanent,
+            startTimeISO: calcData.startDate.toISOString(),
+            doseTimes: calcData.doseTimesISO,
+            oldEventIds: med.state.eventIds || [],
+            pin: apiPin
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+
+        // Guarda los nuevos IDs para poder editarlos/reemplazarlos después
+        med.state.eventIds = data.eventIds || [];
+        await saveMedToSheet(med);
+
+        statusMsg.textContent = calcData.isPermanent
+          ? `Calendar actualizado: alerta diaria de ${med.medicamento} (5 min antes).`
+          : `Calendar actualizado: ${data.created} alertas de ${med.medicamento} sin duplicados.`;
+      } catch (err) {
+        statusMsg.textContent = `Error en Calendar: ${err.message}`;
       }
     }
 
@@ -654,6 +799,55 @@
       return isNaN(obj.getTime()) ? null : obj;
     }
 
+    function computeMedDoses(med) {
+      const startDate = parseDateTime(med.fechaInicio, med.horaInicio);
+      const isPermanent = isPermanentDuration(med.duracion);
+      const intervalHrs = isPermanent ? 24 : parseIntervalHours(med.intervalo);
+      const durationDays = isPermanent ? null : parseDurationDays(med.duracion);
+      const totalDoses = isPermanent
+        ? 14
+        : (durationDays ? Math.ceil((durationDays * 24) / intervalHrs) : 1);
+
+      const doses = [];
+      const doseTimesISO = [];
+      let takenCount = 0;
+
+      if (startDate) {
+        let runningTime = new Date(startDate.getTime());
+        for (let i = 0; i < totalDoses; i++) {
+          const expectedBeforeOverride = new Date(runningTime.getTime());
+          const overrideVal = med.state.actualTimes[i];
+          let effectiveTime = new Date(expectedBeforeOverride.getTime());
+          let shiftText = "";
+
+          if (overrideVal) {
+            const parsedOverride = new Date(overrideVal);
+            if (!isNaN(parsedOverride.getTime())) {
+              effectiveTime = parsedOverride;
+              const diffMins = Math.round((effectiveTime.getTime() - expectedBeforeOverride.getTime()) / 60000);
+              shiftText = formatShift(diffMins);
+            }
+          }
+
+          runningTime = new Date(effectiveTime.getTime() + intervalHrs * 3600 * 1000);
+          doseTimesISO.push(effectiveTime.toISOString());
+
+          const isTaken = !!med.state.taken[i];
+          if (isTaken) takenCount++;
+
+          doses.push({
+            index: i,
+            effectiveTime,
+            overrideVal,
+            shiftText,
+            isTaken
+          });
+        }
+      }
+
+      return { startDate, isPermanent, intervalHrs, durationDays, totalDoses, doses, doseTimesISO, takenCount };
+    }
+
     function formatDisplay(dateObj) {
       const days = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
       const dd = String(dateObj.getDate()).padStart(2, "0");
@@ -663,6 +857,14 @@
       const ap = h >= 12 ? "pm" : "am";
       h = h % 12 || 12;
       return `${days[dateObj.getDay()]} ${dd}/${mm} · ${h}:${m}${ap}`;
+    }
+
+    function formatRelativeMinutes(diffMs) {
+      const mins = Math.round(diffMs / 60000);
+      if (mins < -60) return `Atrasada ${Math.floor(Math.abs(mins) / 60)}h ${Math.abs(mins) % 60}m`;
+      if (mins < 0) return `Atrasada ${Math.abs(mins)} min`;
+      if (mins === 0) return "¡Toca ahora mismo!";
+      return `En ${mins} min`;
     }
 
     function formatShift(diffMinutes) {
@@ -738,93 +940,107 @@
         render();
       });
 
+      const saveAndMaybeSyncCalendar = async () => {
+        openEditors[editorKey] = false;
+        await saveMedToSheet(med);
+        // Si ya estaba conectado a Google Calendar, actualiza los eventos automáticamente
+        if (med.state.eventIds && med.state.eventIds.length > 0) {
+          const updatedCalc = computeMedDoses(med);
+          await syncMedCalendar(med, updatedCalc, true);
+        }
+        render();
+      };
+
       const shiftInput = wrapper.querySelector('input[type="datetime-local"]');
       wrapper.querySelector(".save-shift-btn").addEventListener("click", () => {
         if (!shiftInput.value) return;
         med.state.actualTimes[dose.index] = shiftInput.value;
         med.state.taken[dose.index] = true;
-        openEditors[editorKey] = false;
-        saveMedToSheet(med);
-        render();
+        saveAndMaybeSyncCalendar();
       });
 
       wrapper.querySelector(".now-shift-btn").addEventListener("click", () => {
         med.state.actualTimes[dose.index] = toInputLocal(new Date());
         med.state.taken[dose.index] = true;
-        openEditors[editorKey] = false;
-        saveMedToSheet(med);
-        render();
+        saveAndMaybeSyncCalendar();
       });
 
       const resetBtn = wrapper.querySelector(".reset-shift-btn");
       if (resetBtn) {
         resetBtn.addEventListener("click", () => {
           delete med.state.actualTimes[dose.index];
-          openEditors[editorKey] = false;
-          saveMedToSheet(med);
-          render();
+          saveAndMaybeSyncCalendar();
         });
       }
 
       return wrapper;
     }
 
+    function renderStickyDuePanel(allDueItems) {
+      dueStickyList.innerHTML = "";
+      if (allDueItems.length === 0) {
+        dueSticky.style.display = "none";
+        return;
+      }
+
+      allDueItems.sort((a, b) => a.dose.effectiveTime - b.dose.effectiveTime);
+      dueCount.textContent = allDueItems.length;
+      dueSticky.style.display = "flex";
+
+      const nowMs = Date.now();
+      allDueItems.forEach(({ med, dose }) => {
+        const diffMs = dose.effectiveTime.getTime() - nowMs;
+        const isOverdue = diffMs < 0;
+
+        const row = document.createElement("div");
+        row.className = `due-item ${isOverdue ? "overdue" : ""}`;
+        row.innerHTML = `
+          <label>
+            <input type="checkbox" />
+            <div class="due-info">
+              <span class="due-med">${med.medicamento} <span style="font-weight:400;color:#64748b;">(${med.dosis || "-"})</span></span>
+              <span class="due-time">${formatRelativeMinutes(diffMs)} · ${formatDisplay(dose.effectiveTime)}</span>
+            </div>
+          </label>
+        `;
+        row.querySelector("input").addEventListener("change", (e) => {
+          if (e.target.checked) {
+            med.state.taken[dose.index] = true;
+            saveMedToSheet(med);
+            render();
+          }
+        });
+        dueStickyList.appendChild(row);
+      });
+    }
+
     function render() {
       medGrid.innerHTML = "";
+      const dueWithinHour = [];
+      const nowMs = Date.now();
+      const oneHourMs = 60 * 60 * 1000;
+
       if (meds.length === 0) {
+        renderStickyDuePanel([]);
         medGrid.innerHTML = `<p style="background:rgba(255,255,255,0.9);padding:16px;border-radius:10px;color:#475569;">Esta pestaña aún no tiene medicamentos. Agrégalos en tu Google Sheet y pulsa "Actualizar".</p>`;
         return;
       }
 
       meds.forEach(med => {
+        const calc = computeMedDoses(med);
+        const { startDate, isPermanent, totalDoses, doses, takenCount } = calc;
+
+        // Detecta tomas pendientes que ya tocaron o vienen dentro de la próxima hora
+        if (!med.state.disabled && startDate) {
+          const nextPending = doses.find(d => !d.isTaken);
+          if (nextPending && (nextPending.effectiveTime.getTime() - nowMs) <= oneHourMs) {
+            dueWithinHour.push({ med, dose: nextPending });
+          }
+        }
+
         const card = document.createElement("article");
         card.className = `med-card ${med.state.disabled ? "disabled" : ""}`;
         const isReq = (med.obligatorio || "").toLowerCase().startsWith("s");
-
-        const startDate = parseDateTime(med.fechaInicio, med.horaInicio);
-        const isPermanent = isPermanentDuration(med.duracion);
-        const intervalHrs = isPermanent ? 24 : parseIntervalHours(med.intervalo);
-        const durationDays = isPermanent ? null : parseDurationDays(med.duracion);
-        const totalDoses = isPermanent
-          ? 14
-          : (durationDays ? Math.ceil((durationDays * 24) / intervalHrs) : 1);
-
-        const doses = [];
-        const doseTimesISO = [];
-        let takenCount = 0;
-
-        if (startDate) {
-          let runningTime = new Date(startDate.getTime());
-          for (let i = 0; i < totalDoses; i++) {
-            const expectedBeforeOverride = new Date(runningTime.getTime());
-            const overrideVal = med.state.actualTimes[i];
-            let effectiveTime = new Date(expectedBeforeOverride.getTime());
-            let shiftText = "";
-
-            if (overrideVal) {
-              const parsedOverride = new Date(overrideVal);
-              if (!isNaN(parsedOverride.getTime())) {
-                effectiveTime = parsedOverride;
-                const diffMins = Math.round((effectiveTime.getTime() - expectedBeforeOverride.getTime()) / 60000);
-                shiftText = formatShift(diffMins);
-              }
-            }
-
-            runningTime = new Date(effectiveTime.getTime() + intervalHrs * 3600 * 1000);
-            doseTimesISO.push(effectiveTime.toISOString());
-
-            const isTaken = !!med.state.taken[i];
-            if (isTaken) takenCount++;
-
-            doses.push({
-              index: i,
-              effectiveTime,
-              overrideVal,
-              shiftText,
-              isTaken
-            });
-          }
-        }
 
         card.innerHTML = `
           <div class="med-header">
@@ -844,7 +1060,6 @@
           </div>
         `;
 
-        // Bloque de Inicio / Estado Iniciado + Reiniciar ahora
         const startBox = document.createElement("div");
         startBox.className = `start-box ${startDate ? "started" : ""}`;
 
@@ -858,22 +1073,22 @@
             </div>
           `;
           const dtInput = startBox.querySelector("input");
-          startBox.querySelector(".set-start-btn").addEventListener("click", () => {
+          startBox.querySelector(".set-start-btn").addEventListener("click", async () => {
             const d = new Date(dtInput.value);
             if (isNaN(d.getTime())) return;
             med.fechaInicio = formatSheetDate(d);
             med.horaInicio = formatSheetTime(d);
             med.state.actualTimes = {};
-            saveMedToSheet(med, med.fechaInicio, med.horaInicio);
+            await saveMedToSheet(med, med.fechaInicio, med.horaInicio);
             render();
           });
-          startBox.querySelector(".start-now-btn").addEventListener("click", () => {
+          startBox.querySelector(".start-now-btn").addEventListener("click", async () => {
             const now = new Date();
             med.fechaInicio = formatSheetDate(now);
             med.horaInicio = formatSheetTime(now);
             med.state.actualTimes = {};
             med.state.taken = { 0: true };
-            saveMedToSheet(med, med.fechaInicio, med.horaInicio);
+            await saveMedToSheet(med, med.fechaInicio, med.horaInicio);
             render();
           });
         } else {
@@ -887,17 +1102,20 @@
             </div>
           `;
           const dtInput = startBox.querySelector("input");
-          startBox.querySelector(".set-start-btn").addEventListener("click", () => {
+          startBox.querySelector(".set-start-btn").addEventListener("click", async () => {
             const d = new Date(dtInput.value);
             if (isNaN(d.getTime())) return;
             med.fechaInicio = formatSheetDate(d);
             med.horaInicio = formatSheetTime(d);
             med.state.actualTimes = {};
-            saveMedToSheet(med, med.fechaInicio, med.horaInicio);
+            await saveMedToSheet(med, med.fechaInicio, med.horaInicio);
+            if (med.state.eventIds && med.state.eventIds.length > 0) {
+              await syncMedCalendar(med, computeMedDoses(med), true);
+            }
             render();
           });
-          startBox.querySelector(".restart-now-btn").addEventListener("click", () => {
-            if (!confirm(`¿Segura que quieres reiniciar "${med.medicamento}" desde este momento? Se borrarán las marcas anteriores de este medicamento.`)) {
+          startBox.querySelector(".restart-now-btn").addEventListener("click", async () => {
+            if (!confirm(`¿Segura que quieres reiniciar "${med.medicamento}" desde este momento?`)) {
               return;
             }
             const now = new Date();
@@ -905,7 +1123,10 @@
             med.horaInicio = formatSheetTime(now);
             med.state.actualTimes = {};
             med.state.taken = { 0: true };
-            saveMedToSheet(med, med.fechaInicio, med.horaInicio);
+            await saveMedToSheet(med, med.fechaInicio, med.horaInicio);
+            if (med.state.eventIds && med.state.eventIds.length > 0) {
+              await syncMedCalendar(med, computeMedDoses(med), true);
+            }
             render();
           });
         }
@@ -969,38 +1190,15 @@
         actions.style.gap = "6px";
 
         if (startDate) {
+          const hasCalendar = med.state.eventIds && med.state.eventIds.length > 0;
           const calBtn = document.createElement("button");
           calBtn.className = "btn-warning";
           calBtn.style.padding = "5px 9px";
           calBtn.style.fontSize = "0.75rem";
-          calBtn.textContent = isPermanent ? "📅 Diario -5m" : "📅 Alertas -5m";
-          calBtn.addEventListener("click", async () => {
-            statusMsg.textContent = isPermanent
-              ? `Creando alerta diaria permanente en Google Calendar...`
-              : `Creando ${doseTimesISO.length} alertas en Google Calendar...`;
-            try {
-              const res = await fetch(apiUrl, {
-                method: "POST",
-                body: JSON.stringify({
-                  action: "syncCalendar",
-                  sheet: currentPatient,
-                  medicamento: med.medicamento,
-                  dosis: med.dosis,
-                  isPermanent,
-                  startTimeISO: startDate ? startDate.toISOString() : null,
-                  doseTimes: doseTimesISO,
-                  pin: apiPin
-                })
-              });
-              const data = await res.json();
-              if (!data.ok) throw new Error(data.error);
-              statusMsg.textContent = isPermanent
-                ? `¡Listo! Se creó la alerta diaria permanente (5 min antes).`
-                : `¡Listo! ${data.created} recordatorios creados (5 min antes).`;
-            } catch (err) {
-              statusMsg.textContent = `Error en Calendar: ${err.message}`;
-            }
-          });
+          calBtn.textContent = isPermanent
+            ? (hasCalendar ? "📅 Actualizar diario" : "📅 Diario -5m")
+            : (hasCalendar ? "📅 Actualizar -5m" : "📅 Alertas -5m");
+          calBtn.addEventListener("click", () => syncMedCalendar(med, calc, false));
           actions.appendChild(calBtn);
         }
 
@@ -1020,6 +1218,8 @@
         card.appendChild(footer);
         medGrid.appendChild(card);
       });
+
+      renderStickyDuePanel(dueWithinHour);
     }
   </script>
 </body>
