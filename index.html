@@ -3,18 +3,6 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <!-- Ícono principal (PNG o SVG) -->
-  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32x32.png">
-  <link rel="icon" type="image/svg+xml" href="https://cdn-icons-png.flaticon.com/256/2681/2681803.png">
-
-  <!-- Respaldo para navegadores más viejos -->
-  <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon">
-
-  <!-- iPhone / iPad -->
-  <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
-
-  <!-- PWA / Android -->
-  <link rel="manifest" href="/manifest.json">
   <title>Control de Medicamentos</title>
   <style>
     :root {
@@ -53,7 +41,6 @@
       width: 100%;
     }
 
-    /* Barra fija superior para medicamentos de la próxima hora o vencidos */
     .due-sticky {
       position: sticky;
       top: 8px;
@@ -118,18 +105,9 @@
       flex-direction: column;
       min-width: 0;
     }
-    .due-med {
-      font-weight: 700;
-      color: var(--text);
-    }
-    .due-time {
-      font-size: 0.78rem;
-      color: #b45309;
-      font-weight: 600;
-    }
-    .due-item.overdue .due-time {
-      color: #dc2626;
-    }
+    .due-med { font-weight: 700; color: var(--text); }
+    .due-time { font-size: 0.78rem; color: #b45309; font-weight: 600; }
+    .due-item.overdue .due-time { color: #dc2626; }
 
     header {
       background: var(--card);
@@ -225,6 +203,7 @@
       font-weight: 600;
       transition: background 0.15s ease;
     }
+    button:disabled { opacity: 0.65; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-hover); }
     .btn-success { background: var(--success); color: #fff; }
@@ -464,7 +443,6 @@
 </head>
 <body>
   <div class="container">
-    <!-- Panel fijo superior: tomas vencidas o dentro de los próximos 60 minutos -->
     <section class="due-sticky" id="dueSticky">
       <div class="due-sticky-title">
         <span>⏰ Próxima hora / Pendientes</span>
@@ -547,7 +525,6 @@
       loadPatients();
     }
 
-    // Actualiza la barra superior automáticamente cada minuto
     setInterval(() => {
       if (meds.length > 0) render();
     }, 60000);
@@ -721,14 +698,9 @@
       }
     }
 
-    // Reemplaza los eventos del medicamento en Google Calendar sin duplicar
-    async function syncMedCalendar(med, calcData, silent = false) {
+    async function syncMedCalendar(med, calcData) {
       if (!calcData.startDate) return;
-      if (!silent) {
-        statusMsg.textContent = calcData.isPermanent
-          ? `Actualizando alerta diaria de ${med.medicamento}...`
-          : `Actualizando ${calcData.doseTimesISO.length} alertas de ${med.medicamento}...`;
-      }
+      statusMsg.textContent = `Borrando eventos anteriores y reagendando ${med.medicamento}...`;
       try {
         const res = await fetch(apiUrl, {
           method: "POST",
@@ -747,13 +719,12 @@
         const data = await res.json();
         if (!data.ok) throw new Error(data.error);
 
-        // Guarda los nuevos IDs para poder editarlos/reemplazarlos después
         med.state.eventIds = data.eventIds || [];
         await saveMedToSheet(med);
 
         statusMsg.textContent = calcData.isPermanent
-          ? `Calendar actualizado: alerta diaria de ${med.medicamento} (5 min antes).`
-          : `Calendar actualizado: ${data.created} alertas de ${med.medicamento} sin duplicados.`;
+          ? `Listo: ${data.deleted || 0} borrados y alerta diaria de ${med.medicamento} reagendada (5 min antes).`
+          : `Listo: ${data.deleted || 0} borrados y ${data.created} alertas de ${med.medicamento} reagendadas.`;
       } catch (err) {
         statusMsg.textContent = `Error en Calendar: ${err.message}`;
       }
@@ -940,36 +911,31 @@
         render();
       });
 
-      const saveAndMaybeSyncCalendar = async () => {
-        openEditors[editorKey] = false;
-        await saveMedToSheet(med);
-        // Si ya estaba conectado a Google Calendar, actualiza los eventos automáticamente
-        if (med.state.eventIds && med.state.eventIds.length > 0) {
-          const updatedCalc = computeMedDoses(med);
-          await syncMedCalendar(med, updatedCalc, true);
-        }
-        render();
-      };
-
       const shiftInput = wrapper.querySelector('input[type="datetime-local"]');
-      wrapper.querySelector(".save-shift-btn").addEventListener("click", () => {
+      wrapper.querySelector(".save-shift-btn").addEventListener("click", async () => {
         if (!shiftInput.value) return;
         med.state.actualTimes[dose.index] = shiftInput.value;
         med.state.taken[dose.index] = true;
-        saveAndMaybeSyncCalendar();
+        openEditors[editorKey] = false;
+        await saveMedToSheet(med);
+        render();
       });
 
-      wrapper.querySelector(".now-shift-btn").addEventListener("click", () => {
+      wrapper.querySelector(".now-shift-btn").addEventListener("click", async () => {
         med.state.actualTimes[dose.index] = toInputLocal(new Date());
         med.state.taken[dose.index] = true;
-        saveAndMaybeSyncCalendar();
+        openEditors[editorKey] = false;
+        await saveMedToSheet(med);
+        render();
       });
 
       const resetBtn = wrapper.querySelector(".reset-shift-btn");
       if (resetBtn) {
-        resetBtn.addEventListener("click", () => {
+        resetBtn.addEventListener("click", async () => {
           delete med.state.actualTimes[dose.index];
-          saveAndMaybeSyncCalendar();
+          openEditors[editorKey] = false;
+          await saveMedToSheet(med);
+          render();
         });
       }
 
@@ -1030,7 +996,6 @@
         const calc = computeMedDoses(med);
         const { startDate, isPermanent, totalDoses, doses, takenCount } = calc;
 
-        // Detecta tomas pendientes que ya tocaron o vienen dentro de la próxima hora
         if (!med.state.disabled && startDate) {
           const nextPending = doses.find(d => !d.isTaken);
           if (nextPending && (nextPending.effectiveTime.getTime() - nowMs) <= oneHourMs) {
@@ -1109,9 +1074,6 @@
             med.horaInicio = formatSheetTime(d);
             med.state.actualTimes = {};
             await saveMedToSheet(med, med.fechaInicio, med.horaInicio);
-            if (med.state.eventIds && med.state.eventIds.length > 0) {
-              await syncMedCalendar(med, computeMedDoses(med), true);
-            }
             render();
           });
           startBox.querySelector(".restart-now-btn").addEventListener("click", async () => {
@@ -1124,9 +1086,6 @@
             med.state.actualTimes = {};
             med.state.taken = { 0: true };
             await saveMedToSheet(med, med.fechaInicio, med.horaInicio);
-            if (med.state.eventIds && med.state.eventIds.length > 0) {
-              await syncMedCalendar(med, computeMedDoses(med), true);
-            }
             render();
           });
         }
@@ -1190,15 +1149,25 @@
         actions.style.gap = "6px";
 
         if (startDate) {
-          const hasCalendar = med.state.eventIds && med.state.eventIds.length > 0;
           const calBtn = document.createElement("button");
           calBtn.className = "btn-warning";
           calBtn.style.padding = "5px 9px";
           calBtn.style.fontSize = "0.75rem";
           calBtn.textContent = isPermanent
-            ? (hasCalendar ? "📅 Actualizar diario" : "📅 Diario -5m")
-            : (hasCalendar ? "📅 Actualizar -5m" : "📅 Alertas -5m");
-          calBtn.addEventListener("click", () => syncMedCalendar(med, calc, false));
+            ? "🗑️ Borrar y reagendar diario"
+            : "🗑️ Borrar y reagendar";
+          calBtn.addEventListener("click", async () => {
+            if (!confirm(`¿Borrar todos los eventos anteriores de "${med.medicamento}" en Google Calendar y reagendar con el horario actual?`)) {
+              return;
+            }
+            calBtn.disabled = true;
+            calBtn.textContent = "⏳ Actualizando...";
+            await syncMedCalendar(med, calc);
+            calBtn.disabled = false;
+            calBtn.textContent = isPermanent
+              ? "🗑️ Borrar y reagendar diario"
+              : "🗑️ Borrar y reagendar";
+          });
           actions.appendChild(calBtn);
         }
 
